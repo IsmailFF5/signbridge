@@ -8,7 +8,7 @@ The idea began as a general sign-to-text app, briefly used a campus help desk as
 
 ## Current deliverables
 
-- [Public iPhone demo](https://signbridge-demo.emeralddell7.chatgpt.site). Open directly in Safari. No ChatGPT login is required for visitors. HTTPS and the application assets were verified with signed-out requests. The hosting was included under the owner's plan when published.
+- Open the demo URL shared by the team directly in Safari. The public build uses HTTPS and requires no visitor login.
 - Share the latest source ZIP, SignBridge_MVP_Source.zip, alongside this handoff. The source archive contains the static site files and is suitable for another HTTPS static host.
 - An earlier seven-slide SignBridge deck exists without speaker notes. It describes the general everyday conversation concept and uses a campus example. Update it to reflect the medical campaign scope before presenting the current MVP.
 

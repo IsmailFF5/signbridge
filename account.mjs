@@ -1,4 +1,5 @@
-// Login, sign-up, forgotten password, and the "how it works" demo.
+// Murafiqi: login (password, card + pictures, two-factor), guest access, sign-up,
+// forgotten password, two-factor setup, and the "how it works" demo.
 import { dollSvg, perform } from './avatar.mjs';
 import { qrSvg, scanQr } from './qr.mjs';
 
@@ -50,18 +51,21 @@ export function showAuth(box, onDone, mode = 'login') {
   const busy = (form, on) => form.querySelectorAll('button,input').forEach(x => { x.disabled = on; });
 
   if (mode === 'login') {
-    shell('Welcome to SignBridge', 'Log in to continue.',
+    shell('Welcome to Murafiqi', 'Log in to continue.',
       `<button type="button" class="card-login" data-go="card"><span aria-hidden="true">💳</span><b>Log in with my card</b><small>No reading needed: scan your card, then tap your 3 pictures</small></button>
        <div class="or"><span>or with a username</span></div>
        <form id="authForm" novalidate>${field('user', 'Username', 'text', 'autocomplete="username" autocapitalize="none"')}${field('pass', 'Password', 'password', 'autocomplete="current-password"')}
        <p class="form-error" role="alert" hidden></p><button class="wide-btn">Log in</button></form>
-       <div class="auth-links"><a href="#" data-go="forgot">Forgot password?</a><span>No account? <a href="#" data-go="signup">Create one</a></span></div>`);
+       <div class="auth-links"><a href="#" data-go="forgot">Forgot password?</a><span>No account? <a href="#" data-go="signup">Create one</a></span></div>
+       <button type="button" class="quiet guest-btn" id="guestBtn">👤 Continue as a guest<small>First visit, no account: nothing is saved</small></button>`);
+    box.querySelector('#guestBtn').onclick = () => onDone({ guest: true, role: 'patient', name: 'Guest', username: 'guest', profile: null, signs: [], records: [] });
     const form = box.querySelector('#authForm');
     form.onsubmit = async e => {
       e.preventDefault();
       busy(form, true);
       try {
         const r = await api('login', { method: 'POST', data: { username: v('user'), password: v('pass') } });
+        if (r.needs2fa) return twoFactorStep(box, r.ticket, onDone);
         setToken(r.token);
         onDone(r.user);
       } catch (err) { error(err.message); busy(form, false); }
@@ -70,15 +74,15 @@ export function showAuth(box, onDone, mode = 'login') {
   }
 
   if (mode === 'card') {
-    shell('Log in with my card', 'Hold your SignBridge card in front of the camera.',
+    shell('Log in with my card', 'Hold your Murafiqi card in front of the camera.',
       `<div id="scanBox"></div><p class="form-error" role="alert" hidden></p>
        <details class="manual"><summary>Type the card code instead (for a helper)</summary>
        ${field('cardCode', 'Code printed under the QR', 'text', 'autocapitalize="none"')}<button type="button" class="quiet small" id="cardManual">Continue</button></details>
        <div class="auth-links"><a href="#" data-go="login">← Back</a></div>`);
     const scanner = scanQr(box.querySelector('#scanBox'));
     const go = text => {
-      const m = /^(?:signbridge:card:)?([a-z0-9._-]+):([0-9a-f]{24})$/i.exec(String(text).trim());
-      if (!m) return error('This is not a SignBridge card.');
+      const m = /^(?:(?:signbridge|murafiqi):card:)?([a-z0-9._-]+):([0-9a-f]{24})$/i.exec(String(text).trim());
+      if (!m) return error('This is not a Murafiqi card.');
       scanner.stop();
       pictureLogin(box, onDone, m[1].toLowerCase(), m[2]);
     };
@@ -135,6 +139,57 @@ export function showAuth(box, onDone, mode = 'login') {
   }
 }
 
+// ---- Two-factor step at login -------------------------------------------------
+function twoFactorStep(box, ticket, onDone) {
+  box.innerHTML = `<div class="auth-card"><div class="auth-logo" aria-hidden="true">🔐</div><h1>Security code</h1>
+    <p class="note">Open your authenticator app and type the 6-digit code shown for Murafiqi.</p>
+    <form id="tfaForm" novalidate><input id="tfaCode" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6-digit code" placeholder="••••••">
+    <p class="form-error" role="alert" hidden></p><button class="wide-btn">Confirm</button></form>
+    <div class="auth-links"><a href="#" id="tfaBack">← Back to log in</a></div></div>`;
+  const input = box.querySelector('#tfaCode'), err = box.querySelector('.form-error');
+  input.focus();
+  input.oninput = () => { input.value = input.value.replace(/\D/g, ''); if (input.value.length === 6) box.querySelector('#tfaForm').requestSubmit(); };
+  box.querySelector('#tfaBack').onclick = e => { e.preventDefault(); showAuth(box, onDone, 'login'); };
+  box.querySelector('#tfaForm').onsubmit = async e => {
+    e.preventDefault();
+    try { const r = await api('login-2fa', { method: 'POST', data: { ticket, code: input.value } }); setToken(r.token); onDone(r.user); }
+    catch (ex) { err.textContent = ex.message; err.hidden = false; input.value = ''; input.focus(); }
+  };
+}
+
+// ---- Two-factor setup (My space / Doctor tab) ------------------------------------
+export const AUTH_APPS = [
+  ['Google Authenticator', 'Android · iPhone'], ['Microsoft Authenticator', 'Android · iPhone'],
+  ['Aegis', 'Android · open source'], ['FreeOTP', 'Android · iPhone · open source']
+];
+export async function securitySetup(box, user, onDone) {
+  const header = `<h2>Security: two-step login 🔐</h2><p class="note">For a private file (for example an illness you don't want anyone else to see): after your password or card, Murafiqi also asks for a 6-digit code from an app on your phone. Someone who steals your password or card still cannot open your file.</p>`;
+  if (user.twoFactor) {
+    box.innerHTML = header + `<p class="ok-line">✅ Two-step login is ON</p>
+      <h3 class="sub">Turn it off</h3><div class="free"><input id="offCode" class="otp small-otp" inputmode="numeric" maxlength="6" aria-label="6-digit code" placeholder="••••••"><button class="quiet" id="offBtn">Turn off</button></div>
+      <p class="form-error" role="alert" hidden></p><div class="actions"><button id="secDone">Done</button></div>`;
+    box.querySelector('#secDone').onclick = () => onDone(user);
+    box.querySelector('#offBtn').onclick = async () => {
+      try { const r = await api('me/2fa/disable', { method: 'POST', data: { code: box.querySelector('#offCode').value } }); onDone(r.user); }
+      catch (e) { const p = box.querySelector('.form-error'); p.textContent = e.message; p.hidden = false; }
+    };
+    return;
+  }
+  let setup;
+  try { setup = await api('me/2fa/setup', { method: 'POST' }); } catch (e) { box.innerHTML = header + `<p class="form-error">${esc(e.message)}</p>`; return; }
+  box.innerHTML = header + `<ol class="tfa-steps">
+      <li><b>Install a free authenticator app</b><ul class="apps">${AUTH_APPS.map(([n, d]) => `<li><b>${n}</b> <small>${d}</small></li>`).join('')}</ul></li>
+      <li><b>In the app, tap “+” and scan this QR code</b><div class="tfa-qr">${await qrSvg(setup.uri)}</div>
+        <details class="manual"><summary>Can't scan? Type this key in the app</summary><code class="tfa-key">${esc(setup.secret.match(/.{1,4}/g).join(' '))}</code></details></li>
+      <li><b>Type the 6-digit code the app shows</b><div class="free"><input id="onCode" class="otp small-otp" inputmode="numeric" maxlength="6" aria-label="6-digit code" placeholder="••••••"><button id="onBtn">Turn on</button></div></li></ol>
+    <p class="form-error" role="alert" hidden></p><div class="actions"><button class="quiet" id="secBack">Back</button></div>`;
+  box.querySelector('#secBack').onclick = () => onDone(user);
+  box.querySelector('#onBtn').onclick = async () => {
+    try { const r = await api('me/2fa/enable', { method: 'POST', data: { code: box.querySelector('#onCode').value } }); securitySetup(box, r.user, onDone); }
+    catch (e) { const p = box.querySelector('.form-error'); p.textContent = e.message; p.hidden = false; }
+  };
+}
+
 // ---- Picture code (no reading) ---------------------------------------------
 export const PICTURES = { apple: '🍎', moon: '🌙', star: '⭐', camel: '🐪', tree: '🌳', house: '🏠', fish: '🐟', rose: '🌹', sun: '☀️' };
 // Lets the user tap 3 pictures in order. Calls done([a, b, c]).
@@ -160,6 +215,7 @@ function pictureLogin(box, onDone, username, key) {
   picturePad(box.querySelector('#pad'), async pictures => {
     try {
       const r = await api('login-card', { method: 'POST', data: { username, key, pictures } });
+      if (r.needs2fa) return twoFactorStep(box, r.ticket, onDone);
       setToken(r.token);
       onDone(r.user);
     } catch (err) { const p = box.querySelector('.form-error'); p.textContent = err.message; p.hidden = false; }
@@ -180,10 +236,10 @@ export function cardSetup(box, user, onDone) {
       if (again.join() !== first.join()) { pick(); box.querySelector('.form-error').textContent = 'The pictures were different. Try again.'; box.querySelector('.form-error').hidden = false; return; }
       try {
         const r = await api('me/card', { method: 'POST', data: { pictures: first } });
-        const text = `signbridge:card:${r.username}:${r.key}`;
+        const text = `murafiqi:card:${r.username}:${r.key}`;
         box.innerHTML = `<h2>Your card is ready ✓</h2><p class="note">Print it or keep a photo. Your 3 pictures are NOT on the card: remember them.</p>
-          <div class="id-card" id="idCard"><div class="id-head"><span aria-hidden="true">🤟</span> SignBridge</div>
-          <div class="id-body"><div class="id-qr">${await qrSvg(text)}</div><div><b>${esc(user.name)}</b><small>Patient card</small><code>${esc(text.slice(16))}</code></div></div></div>
+          <div class="id-card" id="idCard"><div class="id-head"><span aria-hidden="true">🤟</span> MURAFIQI · مرافقي</div>
+          <div class="id-body"><div class="id-qr">${await qrSvg(text)}</div><div><b>${esc(user.name)}</b><small>Patient card</small><code>${esc(text.slice(14))}</code></div></div></div>
           <div class="actions"><button id="cardPrint">🖨️ Print</button><button class="quiet" id="cardDone">Done</button></div>`;
         box.querySelector('#cardPrint').onclick = () => window.print();
         box.querySelector('#cardDone').onclick = onDone;
@@ -221,7 +277,7 @@ const SLIDE_MS = 4500;
 
 export function demo(box, user, onDone) {
   box.innerHTML = `<div class="demo-intro"><div class="demo-thumb" aria-hidden="true"><span>▶</span></div>
-    <h2>See how SignBridge works</h2><p class="note">A short demo for ${user.role === 'doctor' ? 'doctors' : 'patients'} (about 25 seconds).</p>
+    <h2>See how Murafiqi works</h2><p class="note">A short demo for ${user.role === 'doctor' ? 'doctors' : 'patients'} (about 25 seconds).</p>
     <div class="actions center"><button id="demoWatch">▶ Watch the demo</button><button class="quiet" id="demoSkip">Skip</button></div></div>`;
   box.querySelector('#demoSkip').onclick = onDone;
   box.querySelector('#demoWatch').onclick = async () => {

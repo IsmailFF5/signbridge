@@ -1,4 +1,4 @@
-# SignBridge
+# Murafiqi · مرافقي
 Visual, offline-first web app helping Deaf and non-literate patients communicate symptoms to doctors.
 
 
@@ -15,6 +15,8 @@ Mobile web app that helps a deaf patient tell a doctor where it hurts and what t
 - **Teach-back:** after "Understood" on an ordonnance, the patient must show how and when to take each medicine; mistakes are reported to the doctor.
 - **Alerts for the doctor (not a diagnosis):** pregnancy, medicine allergy, child or 65+ with a prescription, severe pain, chest pain with heart risk factors, breathing difficulty, "not understood", failed teach-back, answers given by the companion.
 - **Offline:** saves made without network are queued on the phone ("⏳ waiting to sync") and sent when the connection returns; a service worker keeps the app usable offline after the first visit.
+- **Guest access:** "Continue as a guest" on the login screen for a first visit without an account. Nothing is saved; at the end the guest can create an account and keep the anamnèse they just filled.
+- **Two-step login (2FA) for private files:** in My space → Security (patients) or the Doctor tab (doctors). Scan a QR code with a free authenticator app (Google Authenticator, Microsoft Authenticator, Aegis, FreeOTP); after the password or card, the app's 6-digit code is required. Standard TOTP (RFC 6238), works offline on the phone. (SMS codes would need a paid provider.)
 - **Accounts:** log in with a username and password, or create an account as a **Patient** or a **Doctor**. At sign-up the app shows a one-time **recovery code**; "Forgot password?" uses it to set a new password (and gives a new code). Accounts are stored on the laptop in `data/users.json` (passwords hashed with scrypt). Prototype only: no email reset.
 - **Demo after login:** "Watch the demo" or "Skip". The demo is an animated tour (different for patients and doctors). Drop a real screen recording at `videos/demo.mp4` and it plays instead.
 - **Welcome:** "Bienvenue, Amina 👋" for patients, "Bienvenue, Dr El Amrani 👋" for doctors.

@@ -1,10 +1,10 @@
-# SignBridge project handoff
+# Murafiqi (مرافقي) project handoff
 
 ## Project and purpose
 
-SignBridge is a Tech for Inclusivity hackathon prototype (neoCedrus Hackathon, AUI) for mobile medical campaigns in rural Morocco. The idea came from a university medical campaign in Skoura (Fès-Meknès region), where doctors could not communicate with two Deaf patients during the diagnosis. The patients could not hear or speak, could not read or write, and used home signs that only their families understood. A misunderstanding at that moment can mean a wrong diagnosis or a wrong treatment.
+Murafiqi (مرافقي, "my companion" in Arabic; formerly SignBridge) is a Tech for Inclusivity hackathon prototype (neoCedrus Hackathon, AUI) for mobile medical campaigns in rural Morocco. The idea came from a university medical campaign in Skoura (Fès-Meknès region), where doctors could not communicate with two Deaf patients during the diagnosis. The patients could not hear or speak, could not read or write, and used home signs that only their families understood. A misunderstanding at that moment can mean a wrong diagnosis or a wrong treatment.
 
-SignBridge gives the patient and the doctor a shared, picture-first way to communicate in both directions:
+Murafiqi gives the patient and the doctor a shared, picture-first way to communicate in both directions:
 
 - **Patient to doctor:** a tap-only anamnèse (medical history), a medical body map, a pain scale, and sign recognition (built-in signs plus the patient's own home signs).
 - **Doctor to patient:** messages shown as pictograms with a signer video or an animated avatar, like the interpreter on TV news, and an animated demonstration of the prescribed treatment.
@@ -15,7 +15,8 @@ The app suggests and records; it never diagnoses. Every important answer is conf
 
 1. A general sign-to-text app, briefly with a campus help desk example.
 2. Narrowed to the medical campaign scenario: the first MVP (commit `14a0ece`) had two ASL demo signs (pain, dizziness), a simple body map and a doctor summary, in English, on one phone.
-3. Version 2 (commit `a3be29b`): accounts, anamnèse, full diagnosis flow, avatar, ordonnance, shared medical file, companion support, offline queue, and French / English / Arabic.
+3. Renamed Murafiqi (مرافقي, "my companion") for the national launch in Morocco; guest access and two-step login added.
+4. Version 2 (commit `a3be29b`): accounts, anamnèse, full diagnosis flow, avatar, ordonnance, shared medical file, companion support, offline queue, and French / English / Arabic.
 
 ## How to run it
 
@@ -33,6 +34,8 @@ Requirements: Node.js (no packages to install).
 | Area | What it does |
 |---|---|
 | Accounts | Patient or doctor sign-up and login; forgotten password via a one-time recovery code; patients who cannot read log in with a printed QR card plus 3 secret pictures |
+| Guest | "Continue as a guest" for a first visit; nothing is saved; the guest can create an account at the end and keep the anamnèse |
+| Two-step login | Optional 2FA for private files: authenticator-app codes (TOTP, RFC 6238) after the password or card; free apps: Google / Microsoft Authenticator, Aegis, FreeOTP |
 | Demo | After each login, "Watch the demo" or "Skip"; an animated tour (or `videos/demo.mp4` if added) |
 | Step 1: Anamnèse | One question per screen, shown as text, pictograms and the avatar acting it out; answers by tap, by sign (👍 / 👎), or on a scale for exact age; sex, age, blood type, chronic illness, allergies, surgery, family history, medicines, pregnancy, vaccinations, smoking; saved to the patient's account; not read aloud unless the doctor chooses |
 | Step 2: Diagnosis | Medical body map (adult man, adult woman, child; front and back) with detailed knee anatomy (bones, ACL/PCL, MCL/LCL, menisci); pain by faces or a 1–10 thermometer (drag, or raise / lower the hand in front of the camera); live sign recognition |

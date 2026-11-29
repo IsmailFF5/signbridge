@@ -9,7 +9,8 @@ export const UI_LANGS = { fr: 'Français', en: 'English', ar: 'العربية' }
 // English text -> [French, Arabic]
 const D = {
   // header, tabs, common buttons
-  'Patient': ['Patient', 'المريض'], 'Doctor': ['Médecin', 'الطبيب'], '＋ New': ['＋ Nouveau', '＋ جديد'],
+  'Murafiqi': ['Murafiqi', 'مرافقي'], 'Patient': ['Patient', 'المريض'],
+ 'Doctor': ['Médecin', 'الطبيب'], '＋ New': ['＋ Nouveau', '＋ جديد'],
   'New consultation': ['Nouvelle consultation', 'استشارة جديدة'], 'Log out': ['Se déconnecter', 'تسجيل الخروج'], 'Screens': ['Écrans', 'الشاشات'],
   'Next': ['Suivant', 'التالي'], 'Back': ['Retour', 'رجوع'], '← Back': ['← Retour', '→ رجوع'], 'Done': ['Terminé', 'تم'], 'Home': ['Accueil', 'الرئيسية'],
   'Skip': ['Passer', 'تخطي'], 'Save': ['Enregistrer', 'حفظ'], 'Open': ['Ouvrir', 'فتح'], 'Send': ['Envoyer', 'إرسال'], 'Continue': ['Continuer', 'متابعة'],
@@ -25,7 +26,7 @@ const D = {
   'Hand tracking could not load (internet needed the first time). Try again or use the body map.': ['Le suivi des mains n\'a pas pu se charger (internet nécessaire la première fois). Réessayez ou utilisez le corps.', 'تعذر تحميل تتبع اليدين (يلزم الإنترنت في المرة الأولى). أعد المحاولة أو استخدم خريطة الجسم.'],
   'No hands in view': ['Aucune main visible', 'لا توجد يد ظاهرة'], 'Camera is not available.': ['La caméra n\'est pas disponible.', 'الكاميرا غير متاحة.'],
   // login / sign-up / password
-  'Welcome to SignBridge': ['Bienvenue sur SignBridge', 'مرحباً بك في SignBridge'], 'Log in to continue.': ['Connectez-vous pour continuer.', 'سجّل الدخول للمتابعة.'],
+  'Welcome to Murafiqi': ['Bienvenue sur Murafiqi', 'مرحباً بك في مرافقي'], 'Log in to continue.': ['Connectez-vous pour continuer.', 'سجّل الدخول للمتابعة.'],
   'Log in with my card': ['Se connecter avec ma carte', 'الدخول ببطاقتي'], 'No reading needed: scan your card, then tap your 3 pictures': ['Sans lecture : scannez votre carte, puis touchez vos 3 images', 'بدون قراءة: امسح بطاقتك ثم المس صورك الثلاث'],
   'or with a username': ['ou avec un nom d\'utilisateur', 'أو باسم المستخدم'], 'Username': ['Nom d\'utilisateur', 'اسم المستخدم'], 'Password': ['Mot de passe', 'كلمة المرور'],
   'Show password': ['Afficher le mot de passe', 'إظهار كلمة المرور'], 'Log in': ['Se connecter', 'دخول'], 'Forgot password?': ['Mot de passe oublié ?', 'نسيت كلمة المرور؟'],
@@ -42,9 +43,9 @@ const D = {
   'Your old code no longer works. Here is your new one:': ['Votre ancien code ne marche plus. Voici le nouveau :', 'رمزك القديم لم يعد صالحاً. هذا هو الجديد:'],
   'If you forget your password, this code lets you choose a new one. Write it down or take a photo of it.': ['Si vous oubliez votre mot de passe, ce code permet d\'en choisir un nouveau. Notez-le ou prenez-le en photo.', 'إذا نسيت كلمة المرور، يتيح لك هذا الرمز اختيار كلمة جديدة. اكتبه أو التقط له صورة.'],
   'I saved my code — continue': ['J\'ai noté mon code — continuer', 'حفظت الرمز — متابعة'],
-  'Hold your SignBridge card in front of the camera.': ['Placez votre carte SignBridge devant la caméra.', 'ضع بطاقة SignBridge أمام الكاميرا.'],
+  'Hold your Murafiqi card in front of the camera.': ['Placez votre carte Murafiqi devant la caméra.', 'ضع بطاقة مرافقي أمام الكاميرا.'],
   'Type the card code instead (for a helper)': ['Taper le code de la carte (pour un accompagnant)', 'اكتب رمز البطاقة بدلاً من ذلك (للمساعد)'],
-  'Code printed under the QR': ['Code imprimé sous le QR', 'الرمز المطبوع تحت رمز QR'], 'This is not a SignBridge card.': ['Ce n\'est pas une carte SignBridge.', 'هذه ليست بطاقة SignBridge.'],
+  'Code printed under the QR': ['Code imprimé sous le QR', 'الرمز المطبوع تحت رمز QR'], 'This is not a Murafiqi card.': ['Ce n\'est pas une carte Murafiqi.', 'هذه ليست بطاقة مرافقي.'],
   'Point the camera at the card': ['Dirigez la caméra vers la carte', 'وجّه الكاميرا نحو البطاقة'],
   'Your 3 pictures': ['Vos 3 images', 'صورك الثلاث'], 'Tap your secret pictures in the right order.': ['Touchez vos images secrètes dans le bon ordre.', 'المس صورك السرية بالترتيب الصحيح.'],
   '⌫ Undo': ['⌫ Annuler', '⌫ تراجع'], 'Card or pictures not correct.': ['Carte ou images incorrectes.', 'البطاقة أو الصور غير صحيحة.'],
@@ -59,7 +60,7 @@ const D = {
   'Print it or keep a photo. Your 3 pictures are NOT on the card: remember them.': ['Imprimez-la ou gardez une photo. Vos 3 images ne sont PAS sur la carte : retenez-les.', 'اطبعها أو احتفظ بصورة لها. صورك الثلاث ليست على البطاقة: تذكرها.'],
   'Patient card': ['Carte patient', 'بطاقة المريض'], '🖨️ Print': ['🖨️ Imprimer', '🖨️ طباعة'],
   // demo
-  'See how SignBridge works': ['Découvrez comment fonctionne SignBridge', 'شاهد كيف يعمل SignBridge'], '▶ Watch the demo': ['▶ Voir la démo', '▶ شاهد العرض'],
+  'See how Murafiqi works': ['Découvrez comment fonctionne Murafiqi', 'شاهد كيف يعمل مرافقي'], '▶ Watch the demo': ['▶ Voir la démo', '▶ شاهد العرض'],
   'Skip demo': ['Passer la démo', 'تخطي العرض'], 'Previous': ['Précédent', 'السابق'], 'Pause': ['Pause', 'إيقاف مؤقت'],
   'Your anamnèse': ['Votre anamnèse', 'سوابقك المرضية'], 'First, tap your answers about your health: age, blood type, illnesses, allergies.': ['D\'abord, touchez vos réponses sur votre santé : âge, groupe sanguin, maladies, allergies.', 'أولاً، المس إجاباتك عن صحتك: العمر، فصيلة الدم، الأمراض، الحساسية.'],
   'Show where it hurts': ['Montrer où ça fait mal', 'أظهر مكان الألم'], 'Tap the body, then the exact spot, then how much it hurts.': ['Touchez le corps, puis l\'endroit exact, puis l\'intensité.', 'المس الجسم، ثم المكان بالضبط، ثم شدة الألم.'],
@@ -149,11 +150,26 @@ const D = {
   'Teach signs': ['Apprendre des signes', 'تعليم الإشارات'], 'Word': ['Mot', 'الكلمة'], 'strict ↔ loose': ['strict ↔ souple', 'صارم ↔ مرن'], 'Export signs': ['Exporter les signes', 'تصدير الإشارات'], 'Import signs': ['Importer des signes', 'استيراد الإشارات'],
   'Test live': ['Tester en direct', 'تجربة مباشرة'], 'Sign videos': ['Vidéos de signes', 'فيديوهات الإشارة'], 'Length': ['Durée', 'المدة'], 'Sign video recorded': ['Vidéo de signe enregistrée', 'تم تسجيل فيديو الإشارة'], 'No sign video yet': ['Pas encore de vidéo', 'لا يوجد فيديو بعد'],
   'Saved. Press ▶ to check it.': ['Enregistré. Appuyez sur ▶ pour vérifier.', 'تم الحفظ. اضغط ▶ للتحقق.'], '● Recording — sign now': ['● Enregistrement — signez maintenant', '● جارٍ التسجيل — أشر الآن'],
+  // guest + two-factor
+  '👤 Continue as a guest': ['👤 Continuer en tant qu\'invité', '👤 المتابعة كضيف'], 'First visit, no account: nothing is saved': ['Première visite, sans compte : rien n\'est enregistré', 'زيارة أولى بدون حساب: لا يُحفظ أي شيء'],
+  'Guest visit': ['Visite invité', 'زيارة ضيف'], 'Nothing is saved after you leave. Create an account to keep your medical file.': ['Rien n\'est gardé après votre départ. Créez un compte pour garder votre dossier médical.', 'لا يُحفظ شيء بعد مغادرتك. أنشئ حساباً للاحتفاظ بملفك الطبي.'],
+  'Create my account': ['Créer mon compte', 'أنشئ حسابي'], 'Guest visit: it is not saved after you leave.': ['Visite invité : elle n\'est pas gardée après votre départ.', 'زيارة ضيف: لا تُحفظ بعد مغادرتك.'],
+  'Security (2FA)': ['Sécurité (2FA)', 'الأمان (التحقق بخطوتين)'], 'Security code': ['Code de sécurité', 'رمز الأمان'], 'Confirm': ['Valider', 'تأكيد'],
+  'Open your authenticator app and type the 6-digit code shown for Murafiqi.': ['Ouvrez votre application d\'authentification et tapez le code à 6 chiffres affiché pour Murafiqi.', 'افتح تطبيق المصادقة واكتب الرمز المكوّن من 6 أرقام الظاهر لمرافقي.'],
+  '6-digit code': ['Code à 6 chiffres', 'رمز من 6 أرقام'], 'Session expired. Log in again.': ['Session expirée. Reconnectez-vous.', 'انتهت الجلسة. سجّل الدخول مجدداً.'],
+  'Wrong code. Use the newest code in your authenticator app.': ['Code incorrect. Utilisez le code le plus récent de votre application.', 'رمز خاطئ. استخدم أحدث رمز في تطبيق المصادقة.'], 'Wrong code.': ['Code incorrect.', 'رمز خاطئ.'],
+  'Security: two-step login 🔐': ['Sécurité : connexion en deux étapes 🔐', 'الأمان: الدخول بخطوتين 🔐'],
+  "For a private file (for example an illness you don't want anyone else to see): after your password or card, Murafiqi also asks for a 6-digit code from an app on your phone. Someone who steals your password or card still cannot open your file.": ['Pour un dossier privé (par exemple une maladie que vous ne voulez montrer à personne) : après le mot de passe ou la carte, Murafiqi demande aussi un code à 6 chiffres venant d\'une application de votre téléphone. Même avec votre mot de passe ou votre carte, personne d\'autre ne peut ouvrir votre dossier.', 'لملف خاص (مثلاً مرض لا تريد أن يعرفه أحد): بعد كلمة المرور أو البطاقة، يطلب مرافقي أيضاً رمزاً من 6 أرقام من تطبيق على هاتفك. حتى من يسرق كلمة مرورك أو بطاقتك لا يستطيع فتح ملفك.'],
+  'Two-step login is ON': ['La connexion en deux étapes est ACTIVÉE', 'الدخول بخطوتين مُفعّل'], 'Turn it off': ['La désactiver', 'إيقافه'], 'Turn off': ['Désactiver', 'إيقاف'], 'Turn on': ['Activer', 'تفعيل'],
+  'Install a free authenticator app': ['Installez une application d\'authentification gratuite', 'ثبّت تطبيق مصادقة مجانياً'], 'In the app, tap “+” and scan this QR code': ['Dans l\'application, touchez « + » et scannez ce QR code', 'في التطبيق، المس «+» وامسح رمز QR هذا'],
+  "Can't scan? Type this key in the app": ['Impossible de scanner ? Tapez cette clé dans l\'application', 'لا يمكنك المسح؟ اكتب هذا المفتاح في التطبيق'], 'Type the 6-digit code the app shows': ['Tapez le code à 6 chiffres affiché par l\'application', 'اكتب الرمز المكوّن من 6 أرقام الذي يظهره التطبيق'],
+  'Start the setup again.': ['Recommencez la configuration.', 'أعد الإعداد من البداية.'], 'Wrong code. Check the app shows "Murafiqi" and try the newest code.': ['Code incorrect. Vérifiez que l\'application affiche « Murafiqi » et essayez le code le plus récent.', 'رمز خاطئ. تأكد أن التطبيق يعرض «Murafiqi» وجرّب أحدث رمز.'],
   'Hands were not visible enough. Try again with better light.': ['Les mains n\'étaient pas assez visibles. Réessayez avec une meilleure lumière.', 'اليدان لم تكونا واضحتين. حاول مجدداً بإضاءة أفضل.']
 };
 
 // Texts built from pieces: [regex, English, French, Arabic] ($1, $2 = captured parts)
 const P = [
+  [/^Bienvenue, Guest 👋$/, 'Welcome 👋', 'Bienvenue 👋', 'مرحباً 👋'],
   [/^Bienvenue, (.+)$/, 'Welcome, $1', 'Bienvenue, $1', 'مرحباً، $1'],
   [/^Anamnèse · (\d+) \/ (\d+)$/, 'Medical history · $1 / $2', 'Anamnèse · $1 / $2', 'السوابق المرضية · $1 / $2'],
   [/^LANGUE DES SIGNES$/, 'SIGN LANGUAGE', 'LANGUE DES SIGNES', 'لغة الإشارة'],

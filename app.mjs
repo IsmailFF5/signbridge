@@ -7,7 +7,7 @@ import { QUESTIONS, visibleQuestions, bodyType, isComplete, profileText } from '
 import { PHRASES, ANSWERS, glossFor, matchPhrase } from './phrases.mjs';
 import * as clips from './clips.mjs';
 import { dollSvg, perform } from './avatar.mjs';
-import { api, currentUser, logout, showAuth, demo, firstName, cardSetup } from './account.mjs';
+import { api, currentUser, logout, showAuth, demo, firstName, cardSetup, securitySetup } from './account.mjs';
 import { qrSvg, scanQr } from './qr.mjs';
 import { FORMS, DOSES, TIMES, FOOD, DAYS, medText, rxTitle, demoSteps, panelHtml } from './treatment.mjs';
 
@@ -161,13 +161,15 @@ function wireCompanionBar() {
 // ---- Home -------------------------------------------------------------------
 function home() {
   stopCamera();
-  const isPatient = user.role === 'patient';
+  const isPatient = user.role === 'patient' && !user.guest;
   const team = '<div class="actions"><button id="goTeach" class="quiet small">Teach signs (team)</button><button id="goVideos" class="quiet small">Sign videos (team)</button></div>';
   const tools = isPatient ? '<h2 class="space">My space</h2><div class="cards three">' +
     '<button class="card small" id="goFile"><span class="big" aria-hidden="true">📁</span>My medical file</button>' +
     '<button class="card small" id="goSigns"><span class="big" aria-hidden="true">✋</span>My signs</button>' +
     '<button class="card small" id="goCompanion"><span class="big" aria-hidden="true">👪</span>My companion</button>' +
-    '<button class="card small" id="goCard"><span class="big" aria-hidden="true">💳</span>My login card</button></div>' : '';
+    '<button class="card small" id="goCard"><span class="big" aria-hidden="true">💳</span>My login card</button>' +
+    '<button class="card small" id="goSecurity"><span class="big" aria-hidden="true">🔐</span>Security (2FA)' + (user.twoFactor ? ' ✅' : '') + '</button></div>'
+    : user.guest ? '<div class="guest-note"><span aria-hidden="true">👤</span><div><b>Guest visit</b><small>Nothing is saved after you leave. Create an account to keep your medical file.</small></div><button class="small" id="guestSignup">Create my account</button></div>' : '';
   const done = isComplete(profile);
   const opt = id => QUESTIONS.find(q => q.id === id)?.options.find(o => o.id === profile[id]);
   const summary = done ? opt('sex').icon + ' ' + opt('sex')[prefs.lang] + ' · ' + opt('age')[prefs.lang] + (opt('blood') ? ' · 🩸 ' + opt('blood')[prefs.lang] : '') : '';
@@ -188,7 +190,9 @@ function home() {
     $('goSigns').onclick = () => mySigns();
     $('goCompanion').onclick = () => companionSetup();
     $('goCard').onclick = () => cardSetup(stage, user, home);
+    $('goSecurity').onclick = () => securitySetup(stage, user, u => { user = u; home(); });
   }
+  if ($('guestSignup')) $('guestSignup').onclick = () => guestToAccount();
   $('goTeach').onclick = () => teach();
   $('goVideos').onclick = () => videos();
   wireCompanionBar();
@@ -276,7 +280,8 @@ async function formDone() {
   entries = entries.filter(e => e.type !== 'profile');
   addEntry({ type: 'profile', profile: structuredClone(profile) }, !prefs.speakAnamnesis);
   let saved = '';
-  if (user.role === 'patient') {
+  if (user.guest) saved = ' Guest visit: it is not saved after you leave.';
+  else if (user.role === 'patient') {
     try { user = (await api('me/profile', { method: 'PUT', data: { profile } })).user; saved = ' It is saved in your file for next time.'; }
     catch { outbox.push({ path: 'me/profile', method: 'PUT', data: { profile } }); saved = ' (No connection: it will be saved automatically when the connection is back.)'; }
   }
@@ -924,7 +929,7 @@ async function myFile() {
   $('shareBtn').onclick = async () => {
     try {
       const r = await api('me/share', { method: 'POST' });
-      $('shareOut').innerHTML = '<div class="share-card"><div class="id-qr">' + await qrSvg('signbridge:share:' + r.code) + '</div><div><small>Show this to the doctor</small><code class="big-code">' + r.code + '</code><small>Valid ' + r.expiresInMin + ' min · one use · the doctor can see your file for 24 h</small></div></div>';
+      $('shareOut').innerHTML = '<div class="share-card"><div class="id-qr">' + await qrSvg('murafiqi:share:' + r.code) + '</div><div><small>Show this to the doctor</small><code class="big-code">' + r.code + '</code><small>Valid ' + r.expiresInMin + ' min · one use · the doctor can see your file for 24 h</small></div></div>';
     } catch (e) { $('shareOut').innerHTML = '<p class="form-error">' + esc(e.message) + '</p>'; }
   };
 }
@@ -1073,9 +1078,10 @@ $('reset').onclick = () => {
   profile = user?.role === 'patient' && user.profile ? structuredClone(user.profile) : {};
   renderLog(); showTab(false); home();
 };
+$('docSecurity').onclick = () => { showTab(false); securitySetup(stage, user, u => { user = u; $('docSecurity').textContent = '🔐 Security (2FA)' + (u.twoFactor ? ' ✅' : ''); showTab(true); }); };
 $('logout').onclick = async () => {
   if (!confirm('Log out?')) return;
-  await logout();
+  if (!user?.guest) await logout();
   stopCamera(); entries = []; pain = {}; profile = {}; user = null; linked = null; learned.setPersonal([]); renderLog();
   signIn();
 };
@@ -1125,18 +1131,30 @@ function signIn() {
   screen('auth');
   showAuth($('authBox'), enter);
 }
-function enter(account) {
+let pendingProfile = null; // guest's anamnèse kept while they create an account
+function guestToAccount() {
+  pendingProfile = isComplete(profile) ? structuredClone(profile) : null;
+  user = null;
+  screen('auth');
+  showAuth($('authBox'), enter, 'signup');
+}
+async function enter(account) {
   user = account;
+  if (pendingProfile && user.role === 'patient' && !user.guest && !user.profile) {
+    try { user = (await api('me/profile', { method: 'PUT', data: { profile: pendingProfile } })).user; } catch {}
+  }
+  pendingProfile = null;
   linked = null; companionMode = null; responder = 'patient';
   learned.setPersonal(user.role === 'patient' ? user.signs || [] : []);
   renderFile();
-  outbox.flush();
+  if (!user.guest) outbox.flush();
   updateNet();
   profile = user.role === 'patient' && user.profile ? structuredClone(user.profile) : {};
   entries = [];
   if (user.role === 'patient' && isComplete(profile)) entries.push({ type: 'profile', profile: structuredClone(profile), time: new Date() });
   renderLog();
   $('docHello').textContent = hello();
+  $('docSecurity').textContent = '🔐 Security (2FA)' + (user.twoFactor ? ' ✅' : '');
   screen('app');
   showTab(false);
   demo(stage, user, () => {

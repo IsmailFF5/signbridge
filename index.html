@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b78bd">
-<title>SignBridge</title>
+<title>Murafiqi · مرافقي</title>
 <link rel="stylesheet" href="./style.css">
 </head>
 <body class="logged-out">
 <header>
-  <strong aria-label="SignBridge"><span class="brand-text">SignBridge</span></strong>
+  <strong aria-label="Murafiqi"><span class="brand-text">Murafiqi</span></strong>
   <nav class="tabs" aria-label="Screens">
     <button id="tabPatient" class="tab active" aria-pressed="true">Patient</button>
     <button id="tabDoctor" class="tab" aria-pressed="false">Doctor <span id="badge" class="badge" hidden>0</span></button>
@@ -39,7 +39,7 @@
 </main>
 
 <main id="doctor" hidden>
-  <p id="docHello" class="hello"></p>
+  <div class="hello-row"><p id="docHello" class="hello"></p><button class="quiet small" id="docSecurity">🔐 Security (2FA)</button></div>
   <div id="alerts" class="alerts" role="status" hidden></div>
   <section id="fileSection">
     <h2>Patient file</h2>

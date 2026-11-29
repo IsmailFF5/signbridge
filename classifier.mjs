@@ -67,7 +67,7 @@ export function removeLabel(label) { templates = templates.filter(t => t.label !
 export function exportJson() { return JSON.stringify({ version: 1, templates }); }
 export function importJson(text) {
   const data = JSON.parse(text);
-  if (!Array.isArray(data.templates)) throw new Error('Not a SignBridge sign file');
+  if (!Array.isArray(data.templates)) throw new Error('Not a Murafiqi sign file');
   templates = data.templates.filter(t => t.label && Array.isArray(t.seq));
   save();
   return templates.length;

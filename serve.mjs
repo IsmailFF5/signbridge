@@ -47,7 +47,7 @@ if (useHttps) {
 
 server.listen(port, () => {
   const proto = useHttps ? 'https' : 'http';
-  console.log(`SignBridge running at ${proto}://localhost:${port}`);
+  console.log(`Murafiqi running at ${proto}://localhost:${port}`);
   for (const nets of Object.values(networkInterfaces()))
     for (const n of nets) if (n.family === 'IPv4' && !n.internal) console.log(`  on the network: ${proto}://${n.address}:${port}`);
 });

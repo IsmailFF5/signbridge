@@ -2,53 +2,92 @@
 
 ## Project and purpose
 
-SignBridge is a Tech for Inclusivity hackathon prototype for mobile medical campaigns, starting with the team's proposed use case in rural Morocco. A Deaf patient who signs and cannot rely on written text may be able to point to where they feel discomfort, while the doctor still cannot tell whether the patient means pain, nausea, or something else. SignBridge gives the patient and doctor a shared screen to show, review, and confirm what the patient is trying to communicate.
+SignBridge is a Tech for Inclusivity hackathon prototype (neoCedrus Hackathon, AUI) for mobile medical campaigns in rural Morocco. The idea came from a university medical campaign in Skoura (Fès-Meknès region), where doctors could not communicate with two Deaf patients during the diagnosis. The patients could not hear or speak, could not read or write, and used home signs that only their families understood. A misunderstanding at that moment can mean a wrong diagnosis or a wrong treatment.
 
-The idea began as a general sign-to-text app, briefly used a campus help desk as an example, then narrowed to the medical campaign scenario for a 10-hour build. An earlier three-handshape experiment considered ASL ILY, A, and B. The current MVP uses two symptom signs and a third scenario that demonstrates the visual fallback.
+SignBridge gives the patient and the doctor a shared, picture-first way to communicate in both directions:
 
-## Current deliverables
+- **Patient to doctor:** a tap-only anamnèse (medical history), a medical body map, a pain scale, and sign recognition (built-in signs plus the patient's own home signs).
+- **Doctor to patient:** messages shown as pictograms with a signer video or an animated avatar, like the interpreter on TV news, and an animated demonstration of the prescribed treatment.
 
-- Open the demo URL shared by the team directly in Safari. The public build uses HTTPS and requires no visitor login.
-- Share the latest source ZIP, SignBridge_MVP_Source.zip, alongside this handoff. The source archive contains the static site files and is suitable for another HTTPS static host.
-- An earlier seven-slide SignBridge deck exists without speaker notes. It describes the general everyday conversation concept and uses a campus example. Update it to reflect the medical campaign scope before presenting the current MVP.
+The app suggests and records; it never diagnoses. Every important answer is confirmed by the patient, and the doctor sees who answered and how.
 
-## Decisions for the MVP
+## History of the idea
 
-- Two sides share one iPhone session. The **Patient** side covers the patient acting directly or a volunteer tapping on their behalf. The **Doctor** side reviews the confirmed information and can ask a follow-up on the same screen. There is no separate volunteer role or account.
-- The patient can tap the body map directly or point to their own body while someone assists. Left and right refer to the patient.
-- The camera opens on the rear lens by default and offers a front-camera switch. The prototype runs online in English. French, Arabic, and offline operation are future work.
-- The app suggests a symptom for the patient to confirm or change. **Use pictures** is available without recognition. **Unclear** is available when the parties cannot establish the meaning.
-- The app processes camera frames on the phone. It does not save video or patient details. **New patient** clears the temporary session.
-- This is a staged communication demo. The output describes what the patient indicated and is not a diagnosis. The two implemented signs are ASL demo signs. Their suitability for the intended Moroccan campaign community still needs local validation.
+1. A general sign-to-text app, briefly with a campus help desk example.
+2. Narrowed to the medical campaign scenario: the first MVP (commit `14a0ece`) had two ASL demo signs (pain, dizziness), a simple body map and a doctor summary, in English, on one phone.
+3. Version 2 (commit `a3be29b`): accounts, anamnèse, full diagnosis flow, avatar, ordonnance, shared medical file, companion support, offline queue, and French / English / Arabic.
 
-## Three end-to-end demo scenarios
+## How to run it
 
-1. **Left knee pain.** The patient points to their knee and signs HURT. The doctor can see where they are pointing but cannot interpret the sign. Open **Use camera**, tap **Detect sign**, wait for **2 hands tracked**, then repeat the two inward index-finger jabs. Confirm **Pain**, select the patient's left knee, show the highlight back to the patient, and confirm the location. The doctor summary says **Patient indicated pain in the left knee**. [ASL HURT / PAIN demonstration](https://www.youtube.com/watch?v=LfX1mkqwU7w)
-2. **Dizziness.** The patient signs DIZZY without choosing a body part. Tap **Detect sign** and, with the other hand out of frame, make a small circle with a loose claw-shaped hand near the upper front-right side of the head. After **1 hand tracked**, keep repeating the motion. Confirm **Dizziness**. In the summary, choose **Ask if happening now** and record the patient's response on the shared screen. [ASL DIZZY demonstration](https://www.youtube.com/watch?v=68igHxkWBfw)
-3. **Unrecognized sign and visual fallback.** The patient points toward their abdomen and shows a motion the prototype does not support. After **Sign not recognized**, tap **Use pictures** and let the patient select **Feeling like vomiting**. Show the choice back and confirm it. Ask whether it is happening now, record the answer, and review it together. This demonstrates that pointing at the abdomen could have been misread as pain and that the conversation can continue through pictures.
+Requirements: Node.js (no packages to install).
 
-## Implementation
+- **Laptop:** `node serve.mjs`, then open http://localhost:8080. The camera works on localhost.
+- **Phones (same Wi-Fi or hotspot as the laptop):** phones only allow the camera over HTTPS. Create a self-signed certificate once:
+  `openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 -subj "/CN=signbridge"`
+  then run `node serve.mjs --https` and open the `https://<laptop-ip>:8443` address it prints. Accept the certificate warning.
+- The first load downloads the hand-tracking model and QR libraries from CDNs, so it needs internet once.
+- Accounts are stored on the laptop in `data/users.json` (never committed). Each copy of the project starts with no accounts.
 
-| Component | What it does |
+## What the app does now
+
+| Area | What it does |
 |---|---|
-| index.html | Main screen, camera controls, and in-app sign instructions |
-| style.css | Mobile layout, large controls, body map highlighting |
-| app.mjs | Browser camera API, lens switching, MediaPipe loading, scan loop, symptom and body map flow, confirmation, doctor summary, follow-up, reset |
-| signs.mjs | Classification rules for motion and hand shape using MediaPipe hand landmarks |
+| Accounts | Patient or doctor sign-up and login; forgotten password via a one-time recovery code; patients who cannot read log in with a printed QR card plus 3 secret pictures |
+| Demo | After each login, "Watch the demo" or "Skip"; an animated tour (or `videos/demo.mp4` if added) |
+| Step 1: Anamnèse | One question per screen, shown as text, pictograms and the avatar acting it out; answers by tap, by sign (👍 / 👎), or on a scale for exact age; sex, age, blood type, chronic illness, allergies, surgery, family history, medicines, pregnancy, vaccinations, smoking; saved to the patient's account; not read aloud unless the doctor chooses |
+| Step 2: Diagnosis | Medical body map (adult man, adult woman, child; front and back) with detailed knee anatomy (bones, ACL/PCL, MCL/LCL, menisci); pain by faces or a 1–10 thermometer (drag, or raise / lower the hand in front of the camera); live sign recognition |
+| Signs | 3 built-in agreed signs that need no recording: 👍 yes (thumb up), 👎 no (thumb down), 🤕 pain (index fingers toward each other, twice). "My signs": the patient records their own home sign for 11 key words, saved to their account and recognised on any doctor's device |
+| Doctor to patient | Ready questions and instructions, or free text (typed or matched to ready phrases); shown with a pictogram, a caption and a signer video or the animated avatar; patient answers Yes / No / Understood |
+| Ordonnance | The doctor builds the treatment (form, dose, moments of the day, meals, duration); the avatar demonstrates how and when to take each medicine, including what not to do; a teach-back check makes the patient show they understood |
+| Medical file | The patient shares their file with a one-time code or QR; the doctor gets 24 h access to the anamnèse, companion, personal signs and past consultations, and saves the new consultation; the patient sees their timeline and who opened their file |
+| Companion | The patient names a companion and gives consent; each consultation is "Me", "Companion" or "Alone" (private); the doctor sees which answers the companion gave |
+| Doctor alerts | Not a diagnosis: pregnancy, medicine allergy, child or 65+ with a prescription, severe pain, chest pain with heart risk factors, breathing difficulty, "not understood", failed teach-back, answers given by the companion |
+| Languages | French (default), English, Arabic (right-to-left), switchable in the header |
+| Offline | Saves made without network are queued and sent when the connection returns; a service worker caches the app shell |
 
-This is buildless HTML, CSS, JavaScript, and SVG. No app store package, backend, database, or paid inference API is needed. MediaPipe Tasks Vision loads a browser bundle, WASM files, and a pretrained Hand Landmarker over HTTPS. The app uses its own rules for the two motion patterns. It does not use a custom trained sign-language model. For a separate deployment, serve the four files together on an HTTPS static host and preserve the JavaScript MIME type for .mjs files.
+## Code map
+
+This is buildless HTML, CSS and JavaScript with a small Node server. No framework, database or paid API.
+
+| File | What it does |
+|---|---|
+| `index.html`, `style.css` | Page structure and the light-blue theme |
+| `app.mjs` | All screens and flows: home steps, anamnèse, diagnosis, camera loop, sign recognition, doctor tab, ordonnance player, medical file, alerts, outbox |
+| `account.mjs` | Login, sign-up, password reset, card + picture login, demo tour |
+| `ui-i18n.mjs` | Interface translations (FR / EN / AR) and right-to-left switching |
+| `i18n.mjs`, `profile.mjs`, `phrases.mjs`, `treatment.mjs` | Medical wording in three languages: signs, anamnèse questions, doctor phrases, ordonnance |
+| `anatomy.mjs` | Body figures and regions, knee anatomy |
+| `avatar.mjs` | The animated avatar: keyframes and 2-bone inverse kinematics for the arms |
+| `signs.mjs` | Built-in sign rules (thumb up / down, pain; the original dizziness rule is kept but not active) |
+| `classifier.mjs` | Few-shot nearest-neighbour recognition of recorded signs on MediaPipe hand landmarks |
+| `clips.mjs`, `qr.mjs` | Signer video clips (IndexedDB or `videos/`), QR drawing and scanning |
+| `serve.mjs`, `auth-api.mjs` | Static server (HTTP / HTTPS) and the accounts, records and consent API |
+| `sw.js` | Offline cache |
+
+## Design decisions
+
+- **Pictures first, text second.** Patient screens work without reading; text is there for companions and doctors.
+- **Generated text never reaches the patient.** The patient only sees checked phrases, recorded signs or the avatar.
+- **Video stays on the phone.** Hand tracking runs in the browser; camera frames are never sent anywhere.
+- **Consent before access.** A doctor sees a patient's file only after the patient shares a code, and every access is logged for the patient.
+- **Answers carry their source.** Each answer records whether the patient or the companion gave it, and whether by tap, sign or scale.
+- **Security basics.** Passwords, recovery codes and card keys are stored as scrypt hashes; 5 wrong tries pause the account for one minute; share codes expire after 30 minutes and work once.
 
 ## Verification and limitations
 
-- Synthetic landmark tests passed for both intended patterns and rejection examples. Automated interaction tests passed for the symptom flows, body-map correction, follow-up, and reset.
-- The first phone trial opened the camera but rejected both signs. The scan was changed to run for up to 6.5 seconds, use a rolling window, and show live hand counts. After refreshing, the project owner reported that detection was working on their iPhone.
-- No measured real-world accuracy or multi-signer evaluation exists. The DIZZY rule does not track the head and can accept a similar circular movement elsewhere near the top of the frame. Recognition should remain a suggestion until the patient confirms it.
-- The visual fallback is essential. Its icons and follow-up prompts need to be checked with intended users. If understanding cannot be confirmed, record **Unclear** and use a suitable human communication method.
+- Tested in a desktop browser at phone size: all flows above, in all three languages, plus the API (login, reset, card login, consent, records). Tested with simulated hand data: thumb up / down recognition and rejection of unknown gestures.
+- **Not yet tested with a real camera:** sign recognition, hand-controlled scales, QR scanning and video recording need checking on the demo phone.
+- **Not yet tested fully offline:** the service worker could not run in the test browser.
+- The built-in signs are common gestures, not verified Moroccan Sign Language (LSM). They must be validated with a Moroccan Deaf association.
+- The avatar's gestures are pantomime, not sign language. Recorded LSM videos should replace them where possible.
+- No measured real-world accuracy yet: no multi-signer evaluation exists.
+- Prototype security only: self-signed certificate, JSON file storage, no email reset. A real deployment needs a proper TLS certificate, a database with encryption at rest, and compliance with Moroccan personal-data law (Law 09-08, CNDP).
 
 ## Next work
 
-1. Rehearse the three scenarios using the public URL on the demo iPhone. Check rear-to-front switching, denied camera permission, correction, and reset between sessions.
-2. Co-design signs and pictures with Deaf people from the campaign community and work with a local interpreter or Deaf association. Verify which sign varieties patients actually use.
-3. Collect consented examples across signers, camera angles, and lighting. Test with signers who were not part of development and measure missed signs and false positives separately. Improve location-aware recognition and support more locally verified signs.
-4. Add French and Arabic, including right-to-left layout where appropriate. Test patient-facing visual prompts alongside the doctor-facing translations.
-5. Test offline use and expand the two-way visual follow-up after the core workflow has been evaluated.
+1. Rehearse the demo on the real phones: camera, thumb signs, pain thermometer by hand, card QR, share QR between two devices, and airplane mode on the laptop hotspot.
+2. Bundle the MediaPipe model and QR libraries in the project so the app works with no internet at all, and keep the user logged in when the server cannot be reached.
+3. Add an evaluation screen (leave-one-out accuracy, confusion matrix, speed on the phone) and an automated test suite (`npm test`).
+4. Co-design the signs and pictures with Deaf people from the campaign community and a Moroccan Deaf association; record LSM videos for the doctor's phrases.
+5. Collect consented examples across signers, angles and lighting; measure missed signs and false positives; move to a temporal model once there is enough data.
+6. Link two devices live (doctor phone and patient tablet), and sync the campaign laptop's records to a central server when back online.

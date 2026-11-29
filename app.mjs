@@ -398,6 +398,7 @@ async function startCamera(nextPurpose, nextMode = mode) {
     modelPromise ??= loadModel().catch(e => { modelPromise = undefined; throw e; });
     const model = await modelPromise;
     if (token !== generation) return;
+    $('cameraStatus').textContent = 'No hands in view';
     track(model, token);
   } catch {
     if (token === generation) $('cameraStatus').textContent = 'Hand tracking could not load (internet needed the first time). Try again or use the body map.';
@@ -456,11 +457,12 @@ function live() {
     const recent = frames.filter(f => time - f.time <= 4200);
     const heuristic = recent.length >= 12 ? recognize(recent.map(f => f.hands), aspect()) : null;
     const result = learned.classify(learned.sample(frames, aspect()), prefs.sensitivity);
-    const label = heuristic || result?.label || null;
+    const label = heuristic || (Object.hasOwn(CONCEPTS, result?.label) ? result.label : null);
     streak = label && label === candidate ? streak + 1 : 1;
     candidate = label;
     const handText = hands.length ? hands.length + (hands.length === 1 ? ' hand' : ' hands') + ' tracked' : 'No hands in view';
-    const hint = result ? ' · closest: ' + CONCEPTS[result.nearest][prefs.uiLang] + ' (' + result.distance.toFixed(2) + ')' : '';
+    const nearest = result && Object.hasOwn(CONCEPTS, result.nearest) ? CONCEPTS[result.nearest] : null;
+    const hint = nearest ? ' · closest: ' + nearest[prefs.uiLang] + ' (' + result.distance.toFixed(2) + ')' : '';
     $('cameraStatus').textContent = handText + hint;
     if (!label || time < cooldown) return;
     if (heuristic || streak >= 3) { // ~0.6 s of agreement for learned signs

@@ -51,9 +51,16 @@ function slotDistance(a, b) {
 const seqDistance = (a, b) =>
   a.reduce((sum, f, i) => sum + (slotDistance(f[0], b[i][0]) + slotDistance(f[1], b[i][1])) / 2, 0) / a.length;
 
+const validSamples = list => Array.isArray(list) ? list.filter(t =>
+  t && typeof t.label === 'string' && Array.isArray(t.seq) &&
+  t.seq.length === STEPS && t.seq.every(frame => Array.isArray(frame) &&
+    frame.length === 2 && frame.every(slot => slot === null ||
+      (Array.isArray(slot?.shape) && slot.shape.length === 40 && slot.shape.every(Number.isFinite) &&
+       Array.isArray(slot.pos) && slot.pos.length === 2 && slot.pos.every(Number.isFinite))))) : [];
+
 // ---- Template storage --------------------------------------------------------
 let templates = [];
-try { templates = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { templates = []; }
+try { templates = validSamples(JSON.parse(localStorage.getItem(STORE) || '[]')); } catch {}
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(templates)); } catch {} };
 
 // Recorded samples per label (mirrored copies are not counted).
@@ -68,7 +75,7 @@ export function exportJson() { return JSON.stringify({ version: 1, templates });
 export function importJson(text) {
   const data = JSON.parse(text);
   if (!Array.isArray(data.templates)) throw new Error('Not a Murafiqi sign file');
-  templates = data.templates.filter(t => t.label && Array.isArray(t.seq));
+  templates = validSamples(data.templates);
   save();
   return templates.length;
 }
@@ -76,15 +83,15 @@ export function importJson(text) {
 // Sensitivity 1 (strict) .. 5 (loose) scales the acceptance threshold.
 // The logged-in (or opened) patient's own home signs; slightly preferred.
 let personal = [];
-export const setPersonal = list => { personal = Array.isArray(list) ? list : []; };
+export const setPersonal = list => { personal = validSamples(list); };
 // Team samples shared by every device, loaded from the database (sign_samples with no patient).
 let team = [];
-export const setTeam = list => { team = Array.isArray(list) ? list : []; };
+export const setTeam = list => { team = validSamples(list); };
 export const localTemplates = () => templates;
 
 export function classify(seq, sensitivity = 3) {
   if (!seq || !(templates.length || team.length || personal.length)) return null;
-  const best = {};
+  const best = Object.create(null);
   for (const t of [...templates, ...team, ...personal.map(p => ({ ...p, personal: true }))]) {
     const d = seqDistance(seq, t.seq) * (t.personal ? 0.9 : 1);
     if (!(t.label in best) || d < best[t.label]) best[t.label] = d;

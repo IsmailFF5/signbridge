@@ -1,5 +1,91 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SignBridge</title><link rel="stylesheet" href="./style.css"></head>
-<body><header><strong>SignBridge</strong><button id="reset" class="quiet">New patient</button></header><main><p class="eyebrow">Consultation demo · ASL</p><h1>How do you feel?</h1><nav aria-label="Choose input"><button id="camera">Use camera</button><button id="pictures" class="quiet">Use pictures</button></nav>
-<section id="capture" hidden><div class="preview"><video id="video" autoplay muted playsinline></video></div><p id="cameraStatus" role="status"></p><nav><button id="scan" disabled>Detect sign</button><button id="flip" class="quiet" disabled>Switch camera</button></nav><details><summary>How to sign for this demo</summary><p>Keep your head and hands in frame. After tapping Detect sign, wait for the tracking message, then repeat the motion until a result appears.</p><p><a href="https://www.lifeprint.com/asl101/pages-signs/h/hurt.htm" target="_blank" rel="noopener">HURT / PAIN</a> — Point your index fingers toward each other and bring them together twice.</p><p><a href="https://www.lifeprint.com/asl101/pages-signs/d/dizzy.htm" target="_blank" rel="noopener">DIZZY</a> — Make a small circle with a claw-shaped hand near your forehead.</p></details></section>
-<section id="step" aria-live="polite"><h2>Choose how to answer</h2><p>Show a sign to the camera or choose a picture together.</p></section></main><script type="module" src="./app.mjs"></script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2b78bd">
+<title>SignBridge</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body class="logged-out">
+<header>
+  <strong aria-label="SignBridge"><span class="brand-text">SignBridge</span></strong>
+  <nav class="tabs" aria-label="Screens">
+    <button id="tabPatient" class="tab active" aria-pressed="true">Patient</button>
+    <button id="tabDoctor" class="tab" aria-pressed="false">Doctor <span id="badge" class="badge" hidden>0</span></button>
+  </nav>
+  <select id="uiLang" class="lang-pick" aria-label="Language" data-noi18n></select>
+  <span id="net" class="net" hidden></span>
+  <button id="reset" class="quiet small" aria-label="New consultation">＋ New</button>
+  <button id="logout" class="quiet small" aria-label="Log out" title="Log out">⎋</button>
+</header>
+
+<main id="auth"><div id="authBox"></div></main>
+
+<main id="patient" hidden>
+  <section id="capture" hidden>
+    <div id="preview" class="preview">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="overlay"></canvas>
+      <div id="detected" class="detected" hidden></div>
+    </div>
+    <p id="cameraStatus" class="status" role="status"></p>
+    <div class="actions">
+      <button id="flip" class="quiet" disabled>Switch camera</button>
+      <button id="stop" class="quiet">Stop camera</button>
+    </div>
+  </section>
+  <section id="step" aria-live="polite"></section>
+</main>
+
+<main id="doctor" hidden>
+  <p id="docHello" class="hello"></p>
+  <div id="alerts" class="alerts" role="status" hidden></div>
+  <section id="fileSection">
+    <h2>Patient file</h2>
+    <div id="fileBox"></div>
+  </section>
+  <section>
+    <h2>Talk to the patient</h2>
+    <p class="note">The patient sees a pictogram and a sign-language video, like the interpreter on TV news.</p>
+    <h3 class="sub">Questions</h3>
+    <div id="qBank" class="bank"></div>
+    <h3 class="sub">Instructions</h3>
+    <div id="iBank" class="bank"></div>
+    <h3 class="sub">Other message</h3>
+    <div class="free">
+      <textarea id="freeText" rows="2" placeholder="Ex. : Buvez de l'eau et revenez dans 3 jours"></textarea>
+      <button id="freeSend">Send</button>
+    </div>
+    <p id="glossHint" class="note"></p>
+  </section>
+  <section id="rxSection">
+    <h2>Ordonnance (treatment)</h2>
+    <p class="note">After the diagnosis, add each medicine. The patient then watches the avatar show how and when to take it.</p>
+    <label class="field" for="rxName"><span>Medicine name (optional)</span><span class="input-wrap"><input id="rxName" type="text" maxlength="40" aria-label="Medicine name" placeholder="Ex. : Paracétamol 500 mg"></span></label>
+    <h3 class="sub">How to take it</h3><div class="picks" id="rxForm"></div>
+    <h3 class="sub">How many each time</h3><div class="picks" id="rxDose"></div>
+    <h3 class="sub">When (tap all that apply)</h3><div class="picks" id="rxTimes"></div>
+    <h3 class="sub">Meals</h3><div class="picks" id="rxFood"></div>
+    <h3 class="sub">For how long</h3><div class="picks" id="rxDays"></div>
+    <div class="actions"><button id="rxAdd" class="quiet">＋ Add this medicine</button></div>
+    <ol id="rxList" class="rx-list"></ol>
+    <button id="rxSend" class="wide-btn">▶ Show the treatment to the patient</button>
+  </section>
+  <section>
+    <h2>Consultation</h2
+    <div class="row">
+      <label>Language
+        <select id="lang"></select>
+      </label>
+      <label class="check"><input type="checkbox" id="autoSpeak"> Read new answers aloud</label>
+      <label class="check"><input type="checkbox" id="speakAnam"> Read the anamnèse aloud (private: off by default)</label>
+    </div>
+    <ol id="log" class="log"></ol>
+    <p id="empty" class="note">Nothing yet. Answers from the patient screen appear here.</p>
+  </section>
+</main>
+
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

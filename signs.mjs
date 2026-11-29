@@ -62,10 +62,40 @@ function dizzySignal(frames) {
  }
  return Math.abs(rotation)>4.8 && Math.abs(rotation)/travel>0.68;
 }
+// Thumb up (YES) / thumb down (NO): one hand, four fingers folded, the thumb
+// clearly pointing up or down. Must hold for most of the last ~1 second.
+function thumbPose(hand) {
+  const scale = distance(hand[0], hand[9]);
+  if (scale < 0.02) return null;
+  const folded = [5, 9, 13, 17].filter(base => {
+    const tip = hand[base + 3], mcp = hand[base];
+    return distance(tip, hand[0]) < distance(mcp, hand[0]) * 1.25; // fingertip curled back toward the palm
+  }).length;
+  if (folded < 4 || straight(hand, 1) < 0.85) return null;      // thumb must be straight
+  const dy = (hand[4].y - hand[2].y) / scale;                  // thumb direction (image y grows downward)
+  const dx = Math.abs(hand[4].x - hand[2].x) / scale;
+  if (dy < -0.55 && dx < 0.6) return 'yes';
+  if (dy > 0.55 && dx < 0.6) return 'no';
+  return null;
+}
+function thumbSignal(frames) {
+  const recent = frames.slice(-25);                            // about the last second
+  if (recent.length < 10) return null;
+  const votes = { yes: 0, no: 0 };
+  for (const hands of recent) if (hands.length === 1) { const v = thumbPose(hands[0]); if (v) votes[v]++; }
+  if (votes.yes >= recent.length * 0.6) return 'yes';
+  if (votes.no >= recent.length * 0.6) return 'no';
+  return null;
+}
+
+// The three built-in "agreed" signs of the prototype: YES, NO, PAIN.
+// (dizzySignal is kept for later but is not part of the built-in set.)
+export const BUILT_IN = ['yes', 'no', 'pain'];
 export function recognize(rawFrames,aspect=1) {
  const frames=rawFrames.map(hands=>hands.map(hand=>hand.map(({x,y})=>({x,y:y*aspect}))));
  frames.aspect=aspect;
+ const thumb=thumbSignal(frames);
+ if(thumb) return thumb;
  if(painSignal(frames)) return 'pain';
- if(dizzySignal(frames)) return 'dizzy';
  return null;
 }

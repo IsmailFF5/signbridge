@@ -206,6 +206,7 @@ const P = [
   [/^My doctor: Dr (.+)$/, null, 'Mon médecin : Dr $1', 'طبيبي: د. $1'],
   [/^(\d+) consultation\(s\)$/, null, '$1 consultation(s)', '$1 استشارة'],
   [/^(\d+) hands? tracked$/, null, '$1 main(s) suivie(s)', 'تتبع $1 يد'],
+  [/^closest: (.+) \(([\d.]+)\)$/, null, 'le plus proche : $1 ($2)', 'الأقرب: $1 ($2)'],
   [/^Pain (\d+) out of 10$/, null, 'Douleur $1 sur 10', 'ألم $1 من 10']
 ];
 

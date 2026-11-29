@@ -460,7 +460,7 @@ function live() {
     streak = label && label === candidate ? streak + 1 : 1;
     candidate = label;
     const handText = hands.length ? hands.length + (hands.length === 1 ? ' hand' : ' hands') + ' tracked' : 'No hands in view';
-    const hint = result ? ' · closest: ' + CONCEPTS[result.nearest][prefs.lang] + ' (' + result.distance.toFixed(2) + ')' : '';
+    const hint = result ? ' · closest: ' + CONCEPTS[result.nearest][prefs.uiLang] + ' (' + result.distance.toFixed(2) + ')' : '';
     $('cameraStatus').textContent = handText + hint;
     if (!label || time < cooldown) return;
     if (heuristic || streak >= 3) { // ~0.6 s of agreement for learned signs
@@ -477,12 +477,12 @@ function sendSign(concept) {
   session.push(concept);
   const box = $('detected');
   box.innerHTML = '<span class="big" aria-hidden="true">' + c.icon + '</span><span></span>';
-  box.lastChild.textContent = c[prefs.lang] + ' → sent';
+  box.lastChild.textContent = c[prefs.uiLang] + ' → sent'; // the patient sees their own UI language
   box.hidden = false;
   clearTimeout(sendSign.timer);
   sendSign.timer = setTimeout(() => { box.hidden = true; }, 2200);
   const chips = $('chips');
-  if (chips) chips.innerHTML = session.map(k => '<span class="chip">' + CONCEPTS[k].icon + ' ' + CONCEPTS[k][prefs.lang] + '</span>').join('');
+  if (chips) chips.innerHTML = session.map(k => '<span class="chip">' + CONCEPTS[k].icon + ' ' + CONCEPTS[k][prefs.uiLang] + '</span>').join('');
 }
 
 // ---- Teach mode: record samples of each sign -------------------------------------

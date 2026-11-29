@@ -89,10 +89,13 @@ let team = [];
 export const setTeam = list => { team = validSamples(list); };
 export const localTemplates = () => templates;
 
-export function classify(seq, sensitivity = 3) {
-  if (!seq || !(templates.length || team.length || personal.length)) return null;
+export function classify(seq, sensitivity = 3, personalOnly = false) {
+  if (!seq) return null;
+  const ownSamples = personal.map(p => ({ ...p, personal: true }));
+  const candidates = personalOnly ? ownSamples : [...templates, ...team, ...ownSamples];
+  if (!candidates.length) return null;
   const best = Object.create(null);
-  for (const t of [...templates, ...team, ...personal.map(p => ({ ...p, personal: true }))]) {
+  for (const t of candidates) {
     const d = seqDistance(seq, t.seq) * (t.personal ? 0.9 : 1);
     if (!(t.label in best) || d < best[t.label]) best[t.label] = d;
   }

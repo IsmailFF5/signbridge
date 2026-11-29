@@ -801,8 +801,21 @@ const SIGN_DEMO = { yes: 'sign-yes', no: 'sign-no', pain: 'pain', head: 'head', 
 async function mySigns(selected = mySigns.sel || 'yes') {
   mySigns.sel = selected;
   if (purpose !== 'mysigns') await startCamera('mysigns');
-  onFrame = null;
+  let recording = false;
+  let lastPreview = 0;
   const mine = user.signs || [];
+  onFrame = (time, hands) => {
+    if (purpose !== 'mysigns' || recording || time - lastPreview < 200) return;
+    lastPreview = time;
+    const match = hands.length && learned.classify(learned.sample(frames, aspect()), prefs.sensitivity, true);
+    const label = match?.label;
+    const status = $('cameraStatus');
+    if (label && Object.hasOwn(CONCEPTS, label)) {
+      status.textContent = '✓ ' + CONCEPTS[label][prefs.uiLang];
+    } else {
+      status.textContent = hands.length ? 'Hand detected. Hold the sign in view.' : 'No hands in view';
+    }
+  };
   const count = id => mine.filter(t => t.label === id && !t.mirror).length;
   const dots = n => '<span class="dots" aria-label="' + n + ' of 3 recorded">' + [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '"></i>').join('') + '</span>';
   render('My signs ✋',
@@ -826,6 +839,7 @@ async function mySigns(selected = mySigns.sel || 'yes') {
   for (const b of stage.querySelectorAll('[data-pick]')) b.onclick = () => mySigns(b.dataset.pick);
   for (const b of stage.querySelectorAll('[data-clear]')) b.onclick = async () => { await save(mine.filter(t => t.label !== b.dataset.clear)); mySigns(); };
   for (const b of stage.querySelectorAll('[data-sign]')) b.onclick = async () => {
+    recording = true;
     stage.querySelectorAll('button').forEach(x => { x.disabled = true; });
     for (const n of [3, 2, 1]) { $('cameraStatus').textContent = 'Get ready… ' + n; await new Promise(r => setTimeout(r, 700)); }
     $('cameraStatus').textContent = '● ' + CONCEPTS[b.dataset.sign].icon + ' now';
@@ -833,7 +847,7 @@ async function mySigns(selected = mySigns.sel || 'yes') {
     await new Promise(r => setTimeout(r, learned.WINDOW_MS + 100));
     const clip = frames.filter(f => f.time >= start);
     const seq = learned.sample(clip, aspect());
-    if (!seq) { $('cameraStatus').textContent = '✋❓ Hands not visible enough. Try again with more light.'; stage.querySelectorAll('button').forEach(x => { x.disabled = false; }); return; }
+    if (!seq) { recording = false; $('cameraStatus').textContent = '✋❓ Hands not visible enough. Try again with more light.'; stage.querySelectorAll('button').forEach(x => { x.disabled = false; }); return; }
     const round = s => s.map(f => f.map(h => h && { shape: h.shape.map(v => Math.round(v * 100) / 100), pos: h.pos.map(v => Math.round(v * 100) / 100) }));
     const mirror = learned.sample(clip, aspect(), true);
     await save([...mine, { label: b.dataset.sign, seq: round(seq) }, ...(mirror ? [{ label: b.dataset.sign, seq: round(mirror), mirror: true }] : [])]);

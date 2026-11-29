@@ -164,6 +164,14 @@ const D = {
   'Install a free authenticator app': ['Installez une application d\'authentification gratuite', 'ثبّت تطبيق مصادقة مجانياً'], 'In the app, tap “+” and scan this QR code': ['Dans l\'application, touchez « + » et scannez ce QR code', 'في التطبيق، المس «+» وامسح رمز QR هذا'],
   "Can't scan? Type this key in the app": ['Impossible de scanner ? Tapez cette clé dans l\'application', 'لا يمكنك المسح؟ اكتب هذا المفتاح في التطبيق'], 'Type the 6-digit code the app shows': ['Tapez le code à 6 chiffres affiché par l\'application', 'اكتب الرمز المكوّن من 6 أرقام الذي يظهره التطبيق'],
   'Start the setup again.': ['Recommencez la configuration.', 'أعد الإعداد من البداية.'], 'Wrong code. Check the app shows "Murafiqi" and try the newest code.': ['Code incorrect. Vérifiez que l\'application affiche « Murafiqi » et essayez le code le plus récent.', 'رمز خاطئ. تأكد أن التطبيق يعرض «Murafiqi» وجرّب أحدث رمز.'],
+  // database: doctors and patients
+  'My doctor': ['Mon médecin', 'طبيبي'], 'Assign automatically (least busy doctor)': ['Attribution automatique (médecin le moins chargé)', 'تعيين تلقائي (الطبيب الأقل انشغالاً)'],
+  'No doctor assigned yet': ['Pas encore de médecin attribué', 'لم يُعيَّن طبيب بعد'], 'Change': ['Changer', 'تغيير'], 'Choose': ['Choisir', 'اختيار'],
+  'My doctor 🩺': ['Mon médecin 🩺', 'طبيبي 🩺'], 'Your doctor follows your file and can open it without a code.': ['Votre médecin suit votre dossier et peut l\'ouvrir sans code.', 'يتابع طبيبك ملفك ويمكنه فتحه بدون رمز.'],
+  'No doctor has an account yet.': ['Aucun médecin n\'a encore de compte.', 'لا يوجد طبيب لديه حساب بعد.'], 'My patients': ['Mes patients', 'مرضاي'],
+  'No patient assigned yet. New patients are assigned automatically to the least busy doctor.': ['Aucun patient attribué. Les nouveaux patients sont attribués automatiquement au médecin le moins chargé.', 'لا يوجد مرضى بعد. يُعيَّن المرضى الجدد تلقائياً للطبيب الأقل انشغالاً.'],
+  '☁️ Save to the database (all devices)': ['☁️ Enregistrer dans la base (tous les appareils)', '☁️ حفظ في قاعدة البيانات (كل الأجهزة)'],
+  '☁️ Saved: every device now uses these signs.': ['☁️ Enregistré : tous les appareils utilisent ces signes.', '☁️ تم الحفظ: كل الأجهزة تستخدم هذه الإشارات الآن.'],
   'Hands were not visible enough. Try again with better light.': ['Les mains n\'étaient pas assez visibles. Réessayez avec une meilleure lumière.', 'اليدان لم تكونا واضحتين. حاول مجدداً بإضاءة أفضل.']
 };
 
@@ -195,6 +203,8 @@ const P = [
   [/^(\d+) of 3 recorded$/, null, '$1 sur 3 enregistrés', '$1 من 3 مسجلة'],
   [/^(\d+) waiting to sync$/, null, '$1 en attente de synchronisation', '$1 بانتظار المزامنة'],
   [/^Offline$/, null, 'Hors ligne', 'غير متصل'],
+  [/^My doctor: Dr (.+)$/, null, 'Mon médecin : Dr $1', 'طبيبي: د. $1'],
+  [/^(\d+) consultation\(s\)$/, null, '$1 consultation(s)', '$1 استشارة'],
   [/^(\d+) hands? tracked$/, null, '$1 main(s) suivie(s)', 'تتبع $1 يد'],
   [/^Pain (\d+) out of 10$/, null, 'Douleur $1 sur 10', 'ألم $1 من 10']
 ];

@@ -27,7 +27,7 @@ Requirements: Node.js (no packages to install).
   `openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 -subj "/CN=signbridge"`
   then run `node serve.mjs --https` and open the `https://<laptop-ip>:8443` address it prints. Accept the certificate warning.
 - The first load downloads the hand-tracking model and QR libraries from CDNs, so it needs internet once.
-- Accounts are stored on the laptop in `data/users.json` (never committed). Each copy of the project starts with no accounts.
+- Data is stored in a SQLite database on the laptop, `data/murafiqi.db` (never committed). Each copy of the project starts with an empty database. Run `node tools/db-report.mjs` to see its contents and health. Full design: `docs/DATABASE.md`.
 
 ## What the app does now
 
@@ -42,6 +42,7 @@ Requirements: Node.js (no packages to install).
 | Signs | 3 built-in agreed signs that need no recording: 👍 yes (thumb up), 👎 no (thumb down), 🤕 pain (index fingers toward each other, twice). "My signs": the patient records their own home sign for 11 key words, saved to their account and recognised on any doctor's device |
 | Doctor to patient | Ready questions and instructions, or free text (typed or matched to ready phrases); shown with a pictogram, a caption and a signer video or the animated avatar; patient answers Yes / No / Understood |
 | Ordonnance | The doctor builds the treatment (form, dose, moments of the day, meals, duration); the avatar demonstrates how and when to take each medicine, including what not to do; a teach-back check makes the patient show they understood |
+| Doctors and patients | Every patient is assigned a doctor (chosen at sign-up, changeable, or the least busy doctor automatically). The assigned doctor sees the patient in "My patients" and opens the file without a code; other doctors need the patient's code |
 | Medical file | The patient shares their file with a one-time code or QR; the doctor gets 24 h access to the anamnèse, companion, personal signs and past consultations, and saves the new consultation; the patient sees their timeline and who opened their file |
 | Companion | The patient names a companion and gives consent; each consultation is "Me", "Companion" or "Alone" (private); the doctor sees which answers the companion gave |
 | Doctor alerts | Not a diagnosis: pregnancy, medicine allergy, child or 65+ with a prescription, severe pain, chest pain with heart risk factors, breathing difficulty, "not understood", failed teach-back, answers given by the companion |
@@ -64,7 +65,9 @@ This is buildless HTML, CSS and JavaScript with a small Node server. No framewor
 | `signs.mjs` | Built-in sign rules (thumb up / down, pain; the original dizziness rule is kept but not active) |
 | `classifier.mjs` | Few-shot nearest-neighbour recognition of recorded signs on MediaPipe hand landmarks |
 | `clips.mjs`, `qr.mjs` | Signer video clips (IndexedDB or `videos/`), QR drawing and scanning |
-| `serve.mjs`, `auth-api.mjs` | Static server (HTTP / HTTPS) and the accounts, records and consent API |
+| `serve.mjs`, `auth-api.mjs` | Static server (HTTP / HTTPS) and the REST API (accounts, 2FA, doctors / patients, signs, consultations, consent) |
+| `db.mjs` | SQLite database: schema (15 tables + 1 view), migrations, data access, one-time import of the old JSON file |
+| `tools/db-report.mjs`, `docs/DATABASE.md` | Database health report and documentation with the entity-relationship diagram |
 | `sw.js` | Offline cache |
 
 ## Design decisions
@@ -84,7 +87,7 @@ This is buildless HTML, CSS and JavaScript with a small Node server. No framewor
 - The built-in signs are common gestures, not verified Moroccan Sign Language (LSM). They must be validated with a Moroccan Deaf association.
 - The avatar's gestures are pantomime, not sign language. Recorded LSM videos should replace them where possible.
 - No measured real-world accuracy yet: no multi-signer evaluation exists.
-- Prototype security only: self-signed certificate, JSON file storage, no email reset. A real deployment needs a proper TLS certificate, a database with encryption at rest, and compliance with Moroccan personal-data law (Law 09-08, CNDP).
+- Prototype security only: self-signed certificate, local SQLite file, no email reset. A real deployment needs a proper TLS certificate, PostgreSQL (same schema) with encryption at rest, and compliance with Moroccan personal-data law (Law 09-08, CNDP).
 
 ## Next work
 

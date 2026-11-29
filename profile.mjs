@@ -57,8 +57,9 @@ const TITLE = { en: 'Medical history', fr: 'Anamnèse', ar: 'السوابق ال
 export function profileText(p, lang) {
   const parts = visibleQuestions(p).map(q => {
     const values = (q.multi ? p[q.id] : [p[q.id]]).map(id => option(q, id)?.[lang]).filter(Boolean);
+    if (!values.length) return null; // question not answered: leave it out
     if (q.id === 'age' && p.ageYears != null) values.splice(0, 1, p.ageYears + ' ' + { en: 'years', fr: 'ans', ar: 'سنة' }[lang]);
     return q.label[lang] + (lang === 'fr' ? ' : ' : ': ') + values.join(', ');
   });
-  return TITLE[lang] + ' — ' + parts.join('. ') + '.';
+  return TITLE[lang] + ' — ' + parts.filter(Boolean).join('. ') + '.';
 }

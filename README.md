@@ -15,9 +15,10 @@ Mobile web app that helps a deaf patient tell a doctor where it hurts and what t
 - **Teach-back:** after "Understood" on an ordonnance, the patient must show how and when to take each medicine; mistakes are reported to the doctor.
 - **Alerts for the doctor (not a diagnosis):** pregnancy, medicine allergy, child or 65+ with a prescription, severe pain, chest pain with heart risk factors, breathing difficulty, "not understood", failed teach-back, answers given by the companion.
 - **Offline:** saves made without network are queued on the phone ("⏳ waiting to sync") and sent when the connection returns; a service worker keeps the app usable offline after the first visit.
+- **Database (SQLite, built into Node.js):** 15 tables + 1 view: users, doctors, patients (each **assigned to a doctor**: chosen at sign-up or the least busy one), anamnèse as typed columns and normalised conditions, companions, **sign catalogue** and sign samples (personal and team), consultations, consent codes and grants, audit log, hashed sessions. Foreign keys, CHECK constraints, transactions, migrations, WAL. Diagram and details in [docs/DATABASE.md](docs/DATABASE.md); health report with `node tools/db-report.mjs`.
 - **Guest access:** "Continue as a guest" on the login screen for a first visit without an account. Nothing is saved; at the end the guest can create an account and keep the anamnèse they just filled.
 - **Two-step login (2FA) for private files:** in My space → Security (patients) or the Doctor tab (doctors). Scan a QR code with a free authenticator app (Google Authenticator, Microsoft Authenticator, Aegis, FreeOTP); after the password or card, the app's 6-digit code is required. Standard TOTP (RFC 6238), works offline on the phone. (SMS codes would need a paid provider.)
-- **Accounts:** log in with a username and password, or create an account as a **Patient** or a **Doctor**. At sign-up the app shows a one-time **recovery code**; "Forgot password?" uses it to set a new password (and gives a new code). Accounts are stored on the laptop in `data/users.json` (passwords hashed with scrypt). Prototype only: no email reset.
+- **Accounts:** log in with a username and password, or create an account as a **Patient** or a **Doctor**. At sign-up the app shows a one-time **recovery code**; "Forgot password?" uses it to set a new password (and gives a new code). Accounts and medical data are stored in a SQLite database on the laptop, `data/murafiqi.db` (see [docs/DATABASE.md](docs/DATABASE.md)); secrets are stored only as hashes. Prototype only: no email reset.
 - **Demo after login:** "Watch the demo" or "Skip". The demo is an animated tour (different for patients and doctors). Drop a real screen recording at `videos/demo.mp4` and it plays instead.
 - **Welcome:** "Bienvenue, Amina 👋" for patients, "Bienvenue, Dr El Amrani 👋" for doctors.
 - **Anamnèse first (patients):** sex, age, blood type, chronic diseases, allergies, past surgery, family history, current medicine, pregnancy, vaccinations, smoking. Saved to the patient's account, so it is filled only once.
@@ -70,4 +71,7 @@ The first time it loads, hand tracking downloads its model from the internet (CD
 | `signs.mjs` | Hand-written ASL detectors for Pain and Dizziness |
 | `i18n.mjs` | Words and sentences in fr/en/ar |
 | `serve.mjs` | Local static server (HTTP, or HTTPS for phones) |
+| `db.mjs` | SQLite schema, migrations and data access |
+| `auth-api.mjs` | REST API: accounts, 2FA, doctors and patients, signs, consultations, consent |
+| `tools/db-report.mjs` | Database health report |
 | `backup-before-claude/` | The team's files before this rewrite |

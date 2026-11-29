@@ -417,3 +417,15 @@ body.logged-out .lang-pick{display:block}
 .tfa-key{display:block;font-size:1rem;letter-spacing:.08em;margin-top:6px;direction:ltr}
 .ok-line{font-weight:700;color:var(--ok)}
 .hello-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+/* Database features: doctors and patients */
+.wide-select{width:100%;margin:0;min-height:48px}
+.my-doctor{display:flex;align-items:center;gap:10px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:-4px 0 12px;font-weight:600}
+.my-doctor span:nth-child(2){margin-inline-end:auto}
+.doctor-list,.patient-list{display:flex;flex-direction:column;gap:8px;list-style:none;padding:0;margin:0}
+.doctor-pick,.patient-list button{width:100%;display:flex;align-items:center;gap:12px;text-align:start;background:#fff;color:var(--text);border:1.5px solid var(--line-strong);min-height:60px}
+.doctor-pick:hover,.patient-list button:hover{background:var(--soft)}
+.doctor-pick.on{border-color:var(--primary);box-shadow:inset 0 0 0 2px var(--primary)}
+.doctor-pick span:first-child,.patient-list .big{font-size:26px}
+.doctor-pick small,.pl-text small{display:block;color:var(--muted);font-weight:500}
+.pl-text{display:flex;flex-direction:column}

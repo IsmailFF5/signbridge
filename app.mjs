@@ -176,7 +176,8 @@ function home() {
   const intro = done ? '' : '<p class="note">' + (isPatient
     ? 'Start with your anamnèse (medical history). Each question is shown, signed by the avatar, and answered with a tap or a sign.'
     : (linked ? 'Start with ' + esc(linked.name) + '\'s anamnèse.' : 'Start with the patient\'s anamnèse (medical history). The patient taps or signs the answers.')) + '</p>';
-  render('', '<h1>' + hello() + '</h1>' + companionBar() + intro +
+  const doc = user.role === 'patient' && !user.guest ? '<div class="my-doctor"><span aria-hidden="true">🩺</span><span>' + (user.doctor ? 'My doctor: Dr ' + esc(user.doctor.name) : 'No doctor assigned yet') + '</span><button class="quiet small" id="changeDoctor">' + (user.doctor ? 'Change' : 'Choose') + '</button></div>' : '';
+  render('', '<h1>' + hello() + '</h1>' + doc + companionBar() + intro +
     '<h2>' + (isPatient ? 'Your consultation' : 'Consultation') + '</h2><div class="steps">' +
     '<button class="step-card' + (done ? ' done' : ' current') + '" id="goForm"><span class="step-num">' + (done ? '✓' : '1') + '</span><span class="big" aria-hidden="true">📋</span>' +
       '<span class="step-text"><b>1. Anamnèse</b><small>' + (done ? 'Completed · ' + summary + ' · tap to review' : 'Medical history: start here') + '</small></span></button>' +
@@ -193,6 +194,7 @@ function home() {
     $('goSecurity').onclick = () => securitySetup(stage, user, u => { user = u; home(); });
   }
   if ($('guestSignup')) $('guestSignup').onclick = () => guestToAccount();
+  if ($('changeDoctor')) $('changeDoctor').onclick = () => chooseDoctor();
   $('goTeach').onclick = () => teach();
   $('goVideos').onclick = () => videos();
   wireCompanionBar();
@@ -496,16 +498,20 @@ function teach() {
     '<div class="row"><label>Sensitivity <input type="range" id="sens" min="1" max="5" step="1" value="' + prefs.sensitivity + '"></label><span class="note">strict ↔ loose</span></div>' +
     '<ul class="teach-list">' + Object.entries(counts).map(([k, n]) =>
       '<li><span>' + CONCEPTS[k].icon + ' ' + CONCEPTS[k][prefs.lang] + '</span><span class="note">' + n + ' samples</span><button class="quiet small" data-del="' + k + '">Delete</button></li>').join('') + '</ul>' +
-    '<div class="actions"><button class="quiet small" id="export">Export signs</button><button class="quiet small" id="importBtn">Import signs</button><input type="file" id="import" accept=".json,application/json" hidden></div>',
+    '<div class="actions">' + (user?.role === 'doctor' ? '<button class="small" id="toDb">☁️ Save to the database (all devices)</button>' : '') + '<button class="quiet small" id="export">Export signs</button><button class="quiet small" id="importBtn">Import signs</button><input type="file" id="import" accept=".json,application/json" hidden></div>',
     [['● Record', record], ['Test live', live], ['Home', home]]);
   if (teach.last) $('concept').value = teach.last;
   $('concept').onchange = e => { teach.last = e.target.value; };
   $('sens').oninput = e => { prefs.sensitivity = Number(e.target.value); savePrefs(); };
   for (const b of stage.querySelectorAll('[data-del]')) b.onclick = () => { if (confirm('Delete all samples of ' + CONCEPTS[b.dataset.del][prefs.lang] + '?')) { learned.removeLabel(b.dataset.del); teach(); } };
+  if ($('toDb')) $('toDb').onclick = async () => {
+    try { await api('signs/team', { method: 'PUT', data: { signs: learned.localTemplates() } }); await loadSignCatalogue(); $('cameraStatus').textContent = '☁️ Saved: every device now uses these signs.'; }
+    catch (e) { $('cameraStatus').textContent = e.message; }
+  };
   $('export').onclick = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([learned.exportJson()], { type: 'application/json' }));
-    a.download = 'signbridge-signs.json';
+    a.download = 'murafiqi-signs.json';
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -936,6 +942,36 @@ async function myFile() {
 
 // ---- Doctor: open a patient's file, see history, save the consultation ----------------
 let linked = null; // patient file opened by the doctor
+// ---- Patient: choose or change the assigned doctor ------------------------------------
+async function chooseDoctor() {
+  let list = [];
+  try { list = (await api('doctors')).doctors; } catch {}
+  render('My doctor 🩺', '<p class="note">Your doctor follows your file and can open it without a code.</p>' +
+    (list.length ? '<div class="doctor-list">' + list.map(d => '<button class="doctor-pick' + (user.doctor?.username === d.username ? ' on' : '') + '" data-doc="' + esc(d.username) + '"><span aria-hidden="true">🩺</span><span><b>Dr ' + esc(d.name) + '</b><small>' + esc(d.specialty) + ' · ' + d.patients + ' patient(s)</small></span></button>').join('') + '</div>'
+      : '<p class="note">No doctor has an account yet.</p>'), [['Back', home]]);
+  for (const b of stage.querySelectorAll('[data-doc]')) b.onclick = async () => {
+    try { user = (await api('me/doctor', { method: 'PUT', data: { doctor: b.dataset.doc } })).user; home(); }
+    catch (e) { alert(e.message); }
+  };
+}
+
+// ---- Doctor: my assigned patients ---------------------------------------------------------
+async function renderMyPatients() {
+  const box = $('myPatients');
+  if (!box) return;
+  if (user?.role !== 'doctor') { box.closest('section').hidden = true; return; }
+  box.closest('section').hidden = false;
+  let list = [];
+  try { list = (await api('doctor/patients')).patients; } catch { box.innerHTML = '<p class="note">📴 Offline</p>'; return; }
+  box.innerHTML = list.length ? '<ul class="patient-list">' + list.map(p => '<li><button data-open="' + esc(p.username) + '"><span class="big" aria-hidden="true">' + (p.sex === 'female' ? '♀️' : p.sex === 'male' ? '♂️' : '👤') + '</span>' +
+    '<span class="pl-text"><b>' + esc(p.name) + '</b><small>' + [p.age_group, p.blood_type && '🩸 ' + p.blood_type, p.consultations + ' consultation(s)', p.personal_signs ? '✋ ' + p.personal_signs : ''].filter(Boolean).join(' · ') + '</small></span></button></li>').join('') + '</ul>'
+    : '<p class="note">No patient assigned yet. New patients are assigned automatically to the least busy doctor.</p>';
+  for (const b of box.querySelectorAll('[data-open]')) b.onclick = async () => {
+    try { setLinked((await api('patient/' + b.dataset.open)).patient); $('fileSection').scrollIntoView({ behavior: 'smooth' }); }
+    catch (e) { alert(e.message); }
+  };
+}
+
 function renderFile() {
   const box = $('fileBox');
   if (!box) return;
@@ -973,6 +1009,7 @@ function renderFile() {
       return;
     }
     renderFile();
+    renderMyPatients();
     $('fileMsg').textContent = '✓ Saved to the patient\'s file.';
   };
 }
@@ -1155,6 +1192,7 @@ async function enter(account) {
   renderLog();
   $('docHello').textContent = hello();
   $('docSecurity').textContent = '🔐 Security (2FA)' + (user.twoFactor ? ' ✅' : '');
+  renderMyPatients();
   screen('app');
   showTab(false);
   demo(stage, user, () => {
@@ -1173,6 +1211,10 @@ $('uiLang').onchange = e => {
   renderLog(); renderBank(); renderRxForm(); renderFile();
   if (user && !$('patient').hidden) home();          // redraw data texts (body parts, answers…) in the new language
 };
+async function loadSignCatalogue() {
+  try { learned.setTeam((await api('signs')).team); } catch {}
+}
+loadSignCatalogue();
 currentUser().then(u => (u ? enter(u) : signIn()));
 // Offline: keep the app shell cached so it opens without network.
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

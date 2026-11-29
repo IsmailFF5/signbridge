@@ -99,6 +99,7 @@ export function showAuth(box, onDone, mode = 'login') {
          <button type="button" class="role" data-role="doctor" aria-pressed="false"><span aria-hidden="true">🩺</span>Doctor</button></div>
        ${field('name', 'Full name', 'text', 'autocomplete="name" maxlength="60"')}${field('user', 'Username', 'text', 'autocomplete="username" autocapitalize="none" maxlength="30"')}
        ${field('pass', 'Password (6+ characters)', 'password', 'autocomplete="new-password"')}${field('pass2', 'Repeat password', 'password', 'autocomplete="new-password"')}
+       <label class="field" for="doctorPick" id="doctorField"><span>My doctor</span><select id="doctorPick" class="wide-select"><option value="">Assign automatically (least busy doctor)</option></select></label>
        <p class="form-error" role="alert" hidden></p><button class="wide-btn">Create account</button></form>
        <div class="auth-links"><span>Already have an account? <a href="#" data-go="login">Log in</a></span></div>`);
     const form = box.querySelector('#authForm');
@@ -106,13 +107,18 @@ export function showAuth(box, onDone, mode = 'login') {
     for (const b of box.querySelectorAll('[data-role]')) b.onclick = () => {
       role = b.dataset.role;
       box.querySelectorAll('[data-role]').forEach(x => x.setAttribute('aria-pressed', x === b));
+      box.querySelector('#doctorField').hidden = role !== 'patient';
     };
+    api('doctors').then(r => {
+      const sel = box.querySelector('#doctorPick');
+      if (sel) sel.insertAdjacentHTML('beforeend', r.doctors.map(d => `<option value="${esc(d.username)}">Dr ${esc(d.name)} · ${esc(d.specialty)} (${d.patients})</option>`).join(''));
+    }).catch(() => {});
     form.onsubmit = async e => {
       e.preventDefault();
       if (v('pass') !== v('pass2')) return error('The two passwords are different.');
       busy(form, true);
       try {
-        const r = await api('signup', { method: 'POST', data: { role, name: v('name'), username: v('user'), password: v('pass') } });
+        const r = await api('signup', { method: 'POST', data: { role, name: v('name'), username: v('user'), password: v('pass'), doctor: role === 'patient' ? v('doctorPick') : '' } });
         setToken(r.token);
         showCode(box, 'Account created ✓', r.recoveryCode, () => onDone(r.user));
       } catch (err) { error(err.message); busy(form, false); }

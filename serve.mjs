@@ -23,7 +23,7 @@ async function handle(req, res) {
   const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (await handleApi(req, res, url)) return;
   const file = normalize(join(root, url === '/' ? 'index.html' : url));
-  if (!file.startsWith(root) || file.includes('backup-before-claude') || file.startsWith(join(root, 'data')) || /\.(pem|tmp)$/.test(file)) { res.writeHead(403).end(); return; }
+  if (!file.startsWith(root) || file.includes('backup-before-claude') || file.startsWith(join(root, 'data')) || /\.(pem|tmp|db|db-wal|db-shm)$/.test(file)) { res.writeHead(403).end(); return; }
   try {
     const body = await readFile(file);
     const type = types[extname(file)] || 'application/octet-stream';

@@ -77,11 +77,15 @@ export function importJson(text) {
 // The logged-in (or opened) patient's own home signs; slightly preferred.
 let personal = [];
 export const setPersonal = list => { personal = Array.isArray(list) ? list : []; };
+// Team samples shared by every device, loaded from the database (sign_samples with no patient).
+let team = [];
+export const setTeam = list => { team = Array.isArray(list) ? list : []; };
+export const localTemplates = () => templates;
 
 export function classify(seq, sensitivity = 3) {
-  if (!seq || !(templates.length || personal.length)) return null;
+  if (!seq || !(templates.length || team.length || personal.length)) return null;
   const best = {};
-  for (const t of [...templates, ...personal.map(p => ({ ...p, personal: true }))]) {
+  for (const t of [...templates, ...team, ...personal.map(p => ({ ...p, personal: true }))]) {
     const d = seqDistance(seq, t.seq) * (t.personal ? 0.9 : 1);
     if (!(t.label in best) || d < best[t.label]) best[t.label] = d;
   }

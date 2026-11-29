@@ -1,32 +1,22 @@
-// Murafiqi accounts: sign up, log in, reset a forgotten password with
-// a recovery code, and keep each patient's anamnesis (medical history).
-// Data lives in data/users.json on the laptop running the server.
-// Passwords and recovery codes are stored only as scrypt hashes.
+// Murafiqi API: accounts (password, card + pictures, two-factor), patients and
+// their assigned doctor, anamnèse, companions, signs, consultations, consent.
+// All data is in SQLite (see db.mjs). Secrets are stored only as hashes.
 import { randomBytes, scryptSync, timingSafeEqual, createHmac } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
-import { join } from 'node:path';
+import * as store from './db.mjs';
 
-const DIR = join(import.meta.dirname, 'data');
-const FILE = join(DIR, 'users.json');
-const SESSION_MS = 12 * 60 * 60 * 1000;
-const sessions = new Map(); // token -> { username, expires }
-const failures = new Map(); // username -> { count, until }
+const SESSION_MS = 12 * 60 * 60 * 1000, GRANT_MS = 24 * 60 * 60 * 1000, SHARE_MS = 30 * 60 * 1000;
+const failures = new Map(); // username -> { count, until }   (rate limiting)
+const tickets = new Map();  // short-lived "password OK, waiting for 2FA code" tickets
 
-function load() {
-  try { return JSON.parse(readFileSync(FILE, 'utf8')); } catch { return { users: {} }; }
-}
-function save(db) {
-  if (!existsSync(DIR)) mkdirSync(DIR, { recursive: true });
-  writeFileSync(FILE + '.tmp', JSON.stringify(db, null, 2));
-  renameSync(FILE + '.tmp', FILE);
-}
 const hash = (secret, salt = randomBytes(16).toString('hex')) => salt + ':' + scryptSync(secret, salt, 32).toString('hex');
 function verify(secret, stored) {
+  if (!stored) return false;
   const [salt, key] = stored.split(':');
   const a = Buffer.from(key, 'hex'), b = scryptSync(secret, salt, 32);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 const recoveryCode = () => randomBytes(5).toString('hex').toUpperCase().replace(/(.{5})/, '$1-'); // e.g. 3F9A1-C02B7
+
 // ---- Two-factor authentication (TOTP, RFC 6238) ------------------------------
 // Works with any free authenticator app (Google / Microsoft Authenticator, Aegis, FreeOTP).
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -39,44 +29,40 @@ function totp(secret, step) {
   return String(((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000)).padStart(6, '0');
 }
 // Accepts the current code and the one just before/after (clock drift), never the same step twice.
-function checkTotp(user, code) {
+function checkTotp(secret, lastStep, code) {
   const now = Math.floor(Date.now() / 30000), c = String(code || '').replace(/\D/g, '');
-  for (const step of [now - 1, now, now + 1]) if (totp(user.totp.secret, step) === c && step > (user.totp.lastStep || 0)) { user.totp.lastStep = step; return true; }
-  return false;
+  for (const step of [now - 1, now, now + 1]) if (totp(secret, step) === c && step > (lastStep || 0)) return step;
+  return 0;
 }
-const tickets = new Map(); // short-lived "password OK, waiting for 2FA code" tickets
-function loginOrTicket(db, user) {
-  if (!user.totp?.enabled) return { token: newSession(user.username), user: publicUser(user) };
+
+// ---- Shapes sent to the app ------------------------------------------------------
+function publicUser(u) {
+  const base = { username: u.username, name: u.name, role: u.role, demoSeen: !!u.demo_seen, twoFactor: !!u.totp_enabled };
+  if (u.role !== 'patient') return base;
+  const doctor = store.assignedDoctor(u.id);
+  return { ...base, profile: store.loadProfile(u.id), companion: store.getCompanion(u.id), signs: store.personalSigns(u.id),
+    records: store.consultationsOf(u.id), accessLog: store.accessLogOf(u.id), hasCard: !!u.card_hash,
+    doctor: doctor && { username: doctor.username, name: doctor.name, specialty: doctor.specialty } };
+}
+// What a doctor sees once allowed to open the file.
+const patientView = u => ({ username: u.username, name: u.name, profile: store.loadProfile(u.id), companion: store.getCompanion(u.id),
+  signs: store.personalSigns(u.id), records: store.consultationsOf(u.id), doctor: store.assignedDoctor(u.id)?.name || null });
+
+function newSession(user) {
+  const token = randomBytes(24).toString('hex');
+  store.createSession(user.id, token, SESSION_MS);
+  return token;
+}
+function loginOrTicket(user) {
+  if (!user.totp_enabled) return { token: newSession(user), user: publicUser(user) };
   const ticket = randomBytes(18).toString('hex');
-  tickets.set(ticket, { username: user.username, expires: Date.now() + 5 * 60 * 1000 });
+  tickets.set(ticket, { id: user.id, username: user.username, expires: Date.now() + 5 * 60 * 1000 });
   return { needs2fa: true, ticket };
 }
 
-const publicUser = u => ({
-  twoFactor: !!u.totp?.enabled,
-  username: u.username, name: u.name, role: u.role, profile: u.profile || null, demoSeen: !!u.demoSeen,
-  ...(u.role === 'patient' ? {
-    companion: u.companion || null, signs: u.signs || [], records: u.records || [], hasCard: !!u.card,
-    accessLog: (u.accessLog || []).slice(-30)
-  } : {})
-});
-// What a doctor sees once the patient has shared their file.
-const patientView = u => ({ username: u.username, name: u.name, profile: u.profile || null, companion: u.companion || null,
-  signs: u.signs || [], records: u.records || [] });
 const PICTURES = ['apple', 'moon', 'star', 'camel', 'tree', 'house', 'fish', 'rose', 'sun'];
 const pictureKey = list => Array.isArray(list) && list.length === 3 && list.every(x => PICTURES.includes(x)) ? list.join('-') : null;
 const shareCode = () => Array.from(randomBytes(6), b => 'ACDEFHJKLMNPRTUVWXY34679'[b % 23]).join('');
-const GRANT_MS = 24 * 60 * 60 * 1000, SHARE_MS = 30 * 60 * 1000;
-function hasGrant(patient, doctor) { return (patient.grants?.[doctor] || 0) > Date.now(); }
-function logAccess(patient, doctor, what) {
-  patient.accessLog = [...(patient.accessLog || []), { at: new Date().toISOString(), doctor: doctor.name, what }].slice(-100);
-}
-function newSession(username) {
-  const token = randomBytes(24).toString('hex');
-  sessions.set(token, { username, expires: Date.now() + SESSION_MS });
-  return token;
-}
-
 const USERNAME = /^[a-z0-9._-]{3,30}$/;
 const clean = s => String(s ?? '').trim();
 const blocked = username => (failures.get(username)?.until || 0) > Date.now();
@@ -86,7 +72,6 @@ function failed(username) {
   if (f.count >= 5) { f.until = Date.now() + 60_000; f.count = 0; } // 1 minute pause after 5 wrong tries
   failures.set(username, f);
 }
-
 async function body(req) {
   let size = 0;
   const chunks = [];
@@ -96,189 +81,189 @@ async function body(req) {
 function reply(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
+  return true;
 }
-function current(req) {
-  const token = /^Bearer (\w+)$/.exec(req.headers.authorization || '')?.[1];
-  const s = token && sessions.get(token);
-  if (!s || s.expires < Date.now()) { if (token) sessions.delete(token); return null; }
-  const db = load(), user = db.users[s.username];
-  return user ? { db, user, token } : null;
-}
+const bearer = req => /^Bearer (\w+)$/.exec(req.headers.authorization || '')?.[1];
 
 // Returns true if the request was an API call (and has been answered).
 export async function handleApi(req, res, path) {
   if (!path.startsWith('/api/')) return false;
   try {
     const route = req.method + ' ' + path;
+
+    // ---------- public routes ----------
+    if (route === 'GET /api/doctors') return reply(res, 200, { doctors: store.listDoctors().map(d => ({ username: d.username, name: d.name, specialty: d.specialty, patients: d.patients })) });
+    if (route === 'GET /api/signs') return reply(res, 200, { signs: store.signCatalogue(), team: store.teamSigns() });
     if (route === 'POST /api/signup') {
       const b = await body(req);
       const username = clean(b.username).toLowerCase(), name = clean(b.name), role = b.role === 'doctor' ? 'doctor' : 'patient';
-      if (!name || name.length > 60) return reply(res, 400, { error: 'Please enter your name.' }), true;
-      if (!USERNAME.test(username)) return reply(res, 400, { error: 'Username: 3 to 30 letters, numbers, dots or dashes.' }), true;
-      if (String(b.password || '').length < 6) return reply(res, 400, { error: 'Password: at least 6 characters.' }), true;
-      const db = load();
-      if (db.users[username]) return reply(res, 409, { error: 'This username is already taken.' }), true;
+      if (!name || name.length > 60) return reply(res, 400, { error: 'Please enter your name.' });
+      if (!USERNAME.test(username)) return reply(res, 400, { error: 'Username: 3 to 30 letters, numbers, dots or dashes.' });
+      if (String(b.password || '').length < 6) return reply(res, 400, { error: 'Password: at least 6 characters.' });
+      if (store.userByName(username)) return reply(res, 409, { error: 'This username is already taken.' });
       const code = recoveryCode();
-      db.users[username] = { username, name, role, password: hash(String(b.password)), recovery: hash(code), created: new Date().toISOString(), profile: null };
-      save(db);
-      return reply(res, 201, { token: newSession(username), user: publicUser(db.users[username]), recoveryCode: code }), true;
+      const id = store.createUser({ username, name, role, passwordHash: hash(String(b.password)), recoveryHash: hash(code), doctorUsername: clean(b.doctor).toLowerCase() || null });
+      if (role === 'doctor') store.adoptOrphans();
+      const user = store.userById(id);
+      return reply(res, 201, { token: newSession(user), user: publicUser(user), recoveryCode: code });
     }
     if (route === 'POST /api/login') {
       const b = await body(req);
       const username = clean(b.username).toLowerCase();
-      if (blocked(username)) return reply(res, 429, { error: 'Too many tries. Wait one minute.' }), true;
-      const user = load().users[username];
-      if (!user || !verify(String(b.password || ''), user.password)) { failed(username); return reply(res, 401, { error: 'Wrong username or password.' }), true; }
+      if (blocked(username)) return reply(res, 429, { error: 'Too many tries. Wait one minute.' });
+      const user = store.userByName(username);
+      if (!user || !verify(String(b.password || ''), user.password_hash)) { failed(username); return reply(res, 401, { error: 'Wrong username or password.' }); }
       failures.delete(username);
-      return reply(res, 200, loginOrTicket(null, user)), true;
+      return reply(res, 200, loginOrTicket(user));
     }
     if (route === 'POST /api/login-2fa') {
       const b = await body(req);
       const t = tickets.get(String(b.ticket || ''));
-      if (!t || t.expires < Date.now()) return reply(res, 401, { error: 'Session expired. Log in again.' }), true;
-      if (blocked(t.username)) return reply(res, 429, { error: 'Too many tries. Wait one minute.' }), true;
-      const db = load(), user = db.users[t.username];
-      if (!user?.totp?.enabled || !checkTotp(user, b.code)) { failed(t.username); return reply(res, 401, { error: 'Wrong code. Use the newest code in your authenticator app.' }), true; }
+      if (!t || t.expires < Date.now()) return reply(res, 401, { error: 'Session expired. Log in again.' });
+      if (blocked(t.username)) return reply(res, 429, { error: 'Too many tries. Wait one minute.' });
+      const user = store.userById(t.id);
+      const step = user?.totp_enabled && checkTotp(user.totp_secret, user.totp_last_step, b.code);
+      if (!step) { failed(t.username); return reply(res, 401, { error: 'Wrong code. Use the newest code in your authenticator app.' }); }
+      store.updateUser(user.id, { totp_last_step: step });
       tickets.delete(String(b.ticket));
       failures.delete(t.username);
-      save(db);
-      return reply(res, 200, { token: newSession(user.username), user: publicUser(user) }), true;
+      return reply(res, 200, { token: newSession(user), user: publicUser(user) });
     }
     if (route === 'POST /api/login-card') {
       const b = await body(req);
       const username = clean(b.username).toLowerCase();
-      if (blocked(username)) return reply(res, 429, { error: 'Too many tries. Wait one minute.' }), true;
-      const user = load().users[username], pics = pictureKey(b.pictures);
-      if (!user?.card || !pics || !verify(clean(b.key), user.card) || !verify(pics, user.pictures)) {
-        failed(username); return reply(res, 401, { error: 'Card or pictures not correct.' }), true;
+      if (blocked(username)) return reply(res, 429, { error: 'Too many tries. Wait one minute.' });
+      const user = store.userByName(username), pics = pictureKey(b.pictures);
+      if (!user?.card_hash || !pics || !verify(clean(b.key), user.card_hash) || !verify(pics, user.pictures_hash)) {
+        failed(username); return reply(res, 401, { error: 'Card or pictures not correct.' });
       }
       failures.delete(username);
-      return reply(res, 200, loginOrTicket(null, user)), true;
+      return reply(res, 200, loginOrTicket(user));
     }
     if (route === 'POST /api/reset') {
       const b = await body(req);
       const username = clean(b.username).toLowerCase();
-      if (blocked(username)) return reply(res, 429, { error: 'Too many tries. Wait one minute.' }), true;
-      const db = load(), user = db.users[username];
+      if (blocked(username)) return reply(res, 429, { error: 'Too many tries. Wait one minute.' });
+      const user = store.userByName(username);
       const code = clean(b.recoveryCode).toUpperCase().replace(/\s/g, '');
-      if (!user || !verify(code, user.recovery)) { failed(username); return reply(res, 401, { error: 'Username or recovery code is not correct.' }), true; }
-      if (String(b.newPassword || '').length < 6) return reply(res, 400, { error: 'Password: at least 6 characters.' }), true;
+      if (!user || !verify(code, user.recovery_hash)) { failed(username); return reply(res, 401, { error: 'Username or recovery code is not correct.' }); }
+      if (String(b.newPassword || '').length < 6) return reply(res, 400, { error: 'Password: at least 6 characters.' });
       const next = recoveryCode();
-      user.password = hash(String(b.newPassword));
-      user.recovery = hash(next); // each code works once
-      save(db);
+      store.updateUser(user.id, { password_hash: hash(String(b.newPassword)), recovery_hash: hash(next) }); // each code works once
+      store.endAllSessions(user.id);
       failures.delete(username);
-      for (const [t, s] of sessions) if (s.username === username) sessions.delete(t);
-      return reply(res, 200, { ok: true, recoveryCode: next }), true;
+      return reply(res, 200, { ok: true, recoveryCode: next });
     }
-    const me = current(req);
-    if (!me) return reply(res, 401, { error: 'Please log in.' }), true;
-    if (route === 'GET /api/me') return reply(res, 200, { user: publicUser(me.user) }), true;
+
+    // ---------- logged-in routes ----------
+    const token = bearer(req), me = token && store.sessionUser(token);
+    if (!me) return reply(res, 401, { error: 'Please log in.' });
+    const patientOnly = () => me.role === 'patient' || (reply(res, 403, { error: 'Patients only.' }), false);
+    const doctorOnly = () => me.role === 'doctor' || (reply(res, 403, { error: 'Doctors only.' }), false);
+    const fresh = () => publicUser(store.userById(me.id));
+
+    if (route === 'GET /api/me') return reply(res, 200, { user: fresh() });
+    if (route === 'POST /api/logout') { store.endSession(token); return reply(res, 200, { ok: true }); }
+    if (route === 'PUT /api/me/demo') { store.updateUser(me.id, { demo_seen: 1 }); return reply(res, 200, { ok: true }); }
     if (route === 'PUT /api/me/profile') {
+      if (!patientOnly()) return true;
       const b = await body(req);
-      if (typeof b.profile !== 'object' || Array.isArray(b.profile)) return reply(res, 400, { error: 'Invalid profile.' }), true;
-      me.user.profile = b.profile;
-      me.user.profileUpdated = new Date().toISOString();
-      save(me.db);
-      return reply(res, 200, { user: publicUser(me.user) }), true;
+      if (typeof b.profile !== 'object' || !b.profile || Array.isArray(b.profile)) return reply(res, 400, { error: 'Invalid profile.' });
+      try { store.saveProfile(me.id, b.profile); } catch (e) { return reply(res, 400, { error: 'Invalid anamnèse answer: ' + e.message }); }
+      return reply(res, 200, { user: fresh() });
     }
-    if (route === 'PUT /api/me/demo') {
-      me.user.demoSeen = true;
-      save(me.db);
-      return reply(res, 200, { ok: true }), true;
+    if (route === 'PUT /api/me/doctor') { // the patient chooses (or changes) their doctor
+      if (!patientOnly()) return true;
+      const b = await body(req);
+      if (!store.assignDoctor(me.id, clean(b.doctor).toLowerCase())) return reply(res, 404, { error: 'Doctor not found.' });
+      return reply(res, 200, { user: fresh() });
     }
-    const patientOnly = () => me.user.role === 'patient' || (reply(res, 403, { error: 'Patients only.' }), false);
-    const doctorOnly = () => me.user.role === 'doctor' || (reply(res, 403, { error: 'Doctors only.' }), false);
     if (route === 'PUT /api/me/companion') {
       if (!patientOnly()) return true;
       const b = await body(req);
-      me.user.companion = b.companion ? { name: clean(b.companion.name).slice(0, 60), relation: clean(b.companion.relation).slice(0, 30), consent: !!b.companion.consent } : null;
-      save(me.db);
-      return reply(res, 200, { user: publicUser(me.user) }), true;
+      store.setCompanion(me.id, b.companion ? { name: clean(b.companion.name).slice(0, 60), relation: clean(b.companion.relation).slice(0, 30), consent: !!b.companion.consent } : null);
+      return reply(res, 200, { user: fresh() });
     }
     if (route === 'PUT /api/me/signs') {
       if (!patientOnly()) return true;
       const b = await body(req);
-      if (!Array.isArray(b.signs) || b.signs.length > 200) return reply(res, 400, { error: 'Invalid signs.' }), true;
-      me.user.signs = b.signs.filter(t => t && typeof t.label === 'string' && Array.isArray(t.seq));
-      save(me.db);
-      return reply(res, 200, { user: publicUser(me.user) }), true;
+      if (!Array.isArray(b.signs) || b.signs.length > 200) return reply(res, 400, { error: 'Invalid signs.' });
+      store.setPersonalSigns(me.id, b.signs.filter(t => t && typeof t.label === 'string' && Array.isArray(t.seq)));
+      return reply(res, 200, { user: fresh() });
+    }
+    if (route === 'PUT /api/signs/team') { // team / admin samples shared with every device
+      if (me.role === 'patient') return reply(res, 403, { error: 'Doctors only.' });
+      const b = await body(req);
+      if (!Array.isArray(b.signs) || b.signs.length > 2000) return reply(res, 400, { error: 'Invalid signs.' });
+      store.setTeamSigns(me.id, b.signs.filter(t => t && typeof t.label === 'string' && Array.isArray(t.seq)));
+      return reply(res, 200, { signs: store.signCatalogue() });
     }
     if (route === 'POST /api/me/card') { // new login card + picture code
       if (!patientOnly()) return true;
       const b = await body(req), pics = pictureKey(b.pictures);
-      if (!pics) return reply(res, 400, { error: 'Choose 3 pictures.' }), true;
+      if (!pics) return reply(res, 400, { error: 'Choose 3 pictures.' });
       const key = randomBytes(12).toString('hex');
-      me.user.card = hash(key);
-      me.user.pictures = hash(pics);
-      save(me.db);
-      return reply(res, 200, { username: me.user.username, key }), true;
+      store.updateUser(me.id, { card_hash: hash(key), pictures_hash: hash(pics) });
+      return reply(res, 200, { username: me.username, key });
     }
     if (route === 'POST /api/me/share') { // patient consents: one-time code for a doctor
       if (!patientOnly()) return true;
       const code = shareCode();
-      me.db.shares = Object.fromEntries(Object.entries(me.db.shares || {}).filter(([, v]) => v.expires > Date.now()));
-      me.db.shares[code] = { username: me.user.username, expires: Date.now() + SHARE_MS };
-      save(me.db);
-      return reply(res, 200, { code, expiresInMin: SHARE_MS / 60000 }), true;
+      store.createShareCode(me.id, code, SHARE_MS);
+      return reply(res, 200, { code, expiresInMin: SHARE_MS / 60000 });
+    }
+    if (route === 'GET /api/doctor/patients') { // the doctor's assigned patients
+      if (!doctorOnly()) return true;
+      return reply(res, 200, { patients: store.myPatients(me.id) });
     }
     if (route === 'POST /api/patient/open') { // doctor redeems the patient's code
       if (!doctorOnly()) return true;
       const b = await body(req);
       const code = clean(b.code).toUpperCase().replace(/^(SIGNBRIDGE|MURAFIQI):SHARE:/, '').replace(/[^A-Z0-9]/g, '');
-      const share = me.db.shares?.[code];
-      if (!share || share.expires < Date.now()) return reply(res, 404, { error: 'This code is not valid or has expired. Ask the patient for a new one.' }), true;
-      const patient = me.db.users[share.username];
-      delete me.db.shares[code];
-      patient.grants = { ...(patient.grants || {}), [me.user.username]: Date.now() + GRANT_MS };
-      logAccess(patient, me.user, 'opened the file');
-      save(me.db);
-      return reply(res, 200, { patient: patientView(patient) }), true;
+      const patientId = store.redeemShareCode(code);
+      if (!patientId) return reply(res, 404, { error: 'This code is not valid or has expired. Ask the patient for a new one.' });
+      store.grantAccess(patientId, me.id, GRANT_MS);
+      store.logAccess(patientId, me, 'opened the file');
+      return reply(res, 200, { patient: patientView(store.userById(patientId)) });
     }
     const recordRoute = /^(GET|POST) \/api\/patient\/([a-z0-9._-]+)(\/records)?$/.exec(route);
     if (recordRoute) {
       if (!doctorOnly()) return true;
-      const patient = me.db.users[recordRoute[2]];
-      if (!patient || patient.role !== 'patient' || !hasGrant(patient, me.user.username)) return reply(res, 403, { error: 'The patient has not shared their file with you.' }), true;
-      if (recordRoute[1] === 'GET' && !recordRoute[3]) return reply(res, 200, { patient: patientView(patient) }), true;
+      const patient = store.userByName(recordRoute[2]);
+      if (!patient || patient.role !== 'patient' || !store.canAccess(patient.id, me.id)) return reply(res, 403, { error: 'The patient has not shared their file with you.' });
+      if (recordRoute[1] === 'GET' && !recordRoute[3]) { store.logAccess(patient.id, me, 'opened the file'); return reply(res, 200, { patient: patientView(patient) }); }
       if (recordRoute[1] === 'POST' && recordRoute[3]) {
         const b = await body(req);
-        if (!Array.isArray(b.entries) || !b.entries.length) return reply(res, 400, { error: 'Nothing to save.' }), true;
-        const record = { id: randomBytes(6).toString('hex'), date: new Date().toISOString(), doctor: me.user.name, entries: b.entries.slice(0, 200), companion: b.companion || null };
-        patient.records = [...(patient.records || []), record];
-        logAccess(patient, me.user, 'added a consultation');
-        save(me.db);
-        return reply(res, 201, { patient: patientView(patient) }), true;
+        if (!Array.isArray(b.entries) || !b.entries.length) return reply(res, 400, { error: 'Nothing to save.' });
+        store.addConsultation(patient.id, me, b.entries.slice(0, 200), b.companion?.name);
+        store.logAccess(patient.id, me, 'added a consultation');
+        return reply(res, 201, { patient: patientView(patient) });
       }
     }
     if (route === 'POST /api/me/2fa/setup') {
       const secret = base32(randomBytes(20));
-      me.user.totpPending = secret;
-      save(me.db);
-      const label = encodeURIComponent('Murafiqi:' + me.user.username);
-      return reply(res, 200, { secret, uri: `otpauth://totp/${label}?secret=${secret}&issuer=Murafiqi&algorithm=SHA1&digits=6&period=30` }), true;
+      store.updateUser(me.id, { totp_pending: secret });
+      const label = encodeURIComponent('Murafiqi:' + me.username);
+      return reply(res, 200, { secret, uri: `otpauth://totp/${label}?secret=${secret}&issuer=Murafiqi&algorithm=SHA1&digits=6&period=30` });
     }
     if (route === 'POST /api/me/2fa/enable') {
       const b = await body(req);
-      if (!me.user.totpPending) return reply(res, 400, { error: 'Start the setup again.' }), true;
-      const candidate = { totp: { secret: me.user.totpPending } };
-      if (!checkTotp(candidate, b.code)) return reply(res, 400, { error: 'Wrong code. Check the app shows "Murafiqi" and try the newest code.' }), true;
-      me.user.totp = { secret: me.user.totpPending, enabled: true, lastStep: candidate.totp.lastStep, since: new Date().toISOString() };
-      delete me.user.totpPending;
-      save(me.db);
-      return reply(res, 200, { user: publicUser(me.user) }), true;
+      if (!me.totp_pending) return reply(res, 400, { error: 'Start the setup again.' });
+      const step = checkTotp(me.totp_pending, 0, b.code);
+      if (!step) return reply(res, 400, { error: 'Wrong code. Check the app shows "Murafiqi" and try the newest code.' });
+      store.updateUser(me.id, { totp_secret: me.totp_pending, totp_enabled: 1, totp_last_step: step, totp_pending: null });
+      return reply(res, 200, { user: fresh() });
     }
     if (route === 'POST /api/me/2fa/disable') {
       const b = await body(req);
-      if (!me.user.totp?.enabled) return reply(res, 200, { user: publicUser(me.user) }), true;
-      if (!checkTotp(me.user, b.code)) return reply(res, 400, { error: 'Wrong code.' }), true;
-      delete me.user.totp;
-      save(me.db);
-      return reply(res, 200, { user: publicUser(me.user) }), true;
+      if (!me.totp_enabled) return reply(res, 200, { user: fresh() });
+      if (!checkTotp(me.totp_secret, me.totp_last_step, b.code)) return reply(res, 400, { error: 'Wrong code.' });
+      store.updateUser(me.id, { totp_secret: null, totp_enabled: 0, totp_last_step: 0 });
+      return reply(res, 200, { user: fresh() });
     }
-    if (route === 'POST /api/logout') { sessions.delete(me.token); return reply(res, 200, { ok: true }), true; }
-    return reply(res, 404, { error: 'Unknown API route.' }), true;
+    return reply(res, 404, { error: 'Unknown API route.' });
   } catch (e) {
-    return reply(res, e.status || 500, { error: e.status ? e.message : 'Server error.' }), true;
+    if (!e.status) console.error(e);
+    return reply(res, e.status || 500, { error: e.status ? e.message : 'Server error.' });
   }
 }

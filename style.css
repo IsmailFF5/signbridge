@@ -462,3 +462,6 @@ header strong.brand::before{display:none}
 /* Cards never wider than the screen: equal columns, long words wrap */
 .cards,.cards.three{grid-template-columns:repeat(2,minmax(0,1fr))}
 .card{min-width:0;overflow-wrap:anywhere;text-align:center}
+
+/* Arabic name stretched with kashida to the width of "Murafiqi" (see fitBrand in app.mjs) */
+.brand-ar{display:inline-block;white-space:nowrap;align-self:flex-start}

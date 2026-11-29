@@ -1126,6 +1126,23 @@ function updateMenuUser() {
   $('drawerName').textContent = user ? user.name : 'Murafiqi';
   $('drawerRole').textContent = !user ? '' : user.guest ? 'Guest visit' : user.role === 'doctor' ? 'Doctor' : 'Patient';
 }
+// Brand: stretch مرافقي with kashida (ـ, Arabic elongation) to the exact width of "Murafiqi".
+// Kashida can only go after letters that join the next one: م, ف and ق.
+function fitBrand() {
+  const latin = document.querySelector('.brand-text'), ar = document.querySelector('.brand-ar');
+  if (!latin || !ar) return;
+  // measure the words themselves (not their boxes)
+  const textWidth = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+  const target = textWidth(latin), parts = ['م', 'را', 'ف', 'ق', 'ي'], slots = [0, 2, 3];
+  let n = 0;
+  const build = k => { const add = [0, 0, 0, 0, 0]; for (let i = 0; i < k; i++) add[slots[i % 3]]++; return parts.map((p, i) => p + 'ـ'.repeat(add[i])).join(''); };
+  ar.textContent = build(0);
+  while (n < 40 && textWidth(ar) < target - 0.5) ar.textContent = build(++n);
+  if (n && textWidth(ar) > target + 2) ar.textContent = build(n - 1); // closest without overflowing
+}
+fitBrand();
+document.fonts?.ready.then(fitBrand);
+window.addEventListener('resize', fitBrand);
 $('menuBtn').onclick = () => menu(true);
 $('menuClose').onclick = () => menu(false);
 $('scrim').onclick = () => menu(false);

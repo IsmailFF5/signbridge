@@ -160,6 +160,7 @@ section{background:var(--surface);border:1px solid var(--line);border-radius:var
 
 /* Logged-out state: header shows only the logo */
 body.logged-out .tabs,body.logged-out #reset,body.logged-out #logout{display:none}
+body.logged-out .drawer-head small{display:none}
 #logout{font-size:1.05rem;padding:6px 10px}
 
 /* Login / sign-up / forgot password */
@@ -389,7 +390,7 @@ button .dots i.on{background:#fff}
 
 /* Language switch + right-to-left (Arabic) */
 .lang-pick{min-height:36px;margin:0;padding:4px 6px;font-size:.85rem;font-weight:700;color:var(--primary-dark);border-radius:10px;background:var(--soft)}
-body.logged-out .lang-pick{display:block}
+
 [dir="rtl"] body{font-family:system-ui,"Segoe UI","Noto Sans Arabic",Tahoma,sans-serif}
 [dir="rtl"] .rx-list .text,[dir="rtl"] .log .text{text-align:right}
 [dir="rtl"] .eye{right:auto;left:4px}
@@ -429,3 +430,35 @@ body.logged-out .lang-pick{display:block}
 .doctor-pick span:first-child,.patient-list .big{font-size:26px}
 .doctor-pick small,.pl-text small{display:block;color:var(--muted);font-weight:500}
 .pl-text{display:flex;flex-direction:column}
+
+/* Header: ☰ menu, two-line name, compact + */
+.menu-btn{display:flex;flex-direction:column;justify-content:center;gap:4px;width:42px;min-height:40px;padding:8px 10px;background:transparent;border:1px solid var(--line-strong);border-radius:12px;flex:none}
+.menu-btn i{display:block;height:2.5px;border-radius:2px;background:var(--primary-dark)}
+.menu-btn:hover{background:var(--soft)}
+header strong.brand{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;margin-inline-end:auto}
+header strong.brand::before{display:none}
+.brand-text{font-size:19px;font-weight:800;color:var(--primary-dark);letter-spacing:-.02em}
+.brand-ar{font-size:14px;font-weight:700;color:var(--primary);font-family:"Noto Sans Arabic",Tahoma,system-ui,sans-serif}
+.plus-btn{width:40px;min-height:40px;padding:0;font-size:1.3rem;line-height:1}
+@media (max-width:400px){.brand-text{display:block!important;font-size:16px}.brand-ar{font-size:12px}.tab{padding:5px 8px}}
+
+/* Side menu */
+.scrim{position:fixed;inset:0;background:#0b244066;z-index:20}
+.drawer{position:fixed;top:0;bottom:0;inset-inline-start:0;width:min(84vw,300px);background:#fff;z-index:21;box-shadow:0 0 40px #0b244040;padding:14px;display:flex;flex-direction:column;gap:10px;animation:slide-in .18s ease}
+[dir="rtl"] .drawer{animation-name:slide-in-rtl}
+@keyframes slide-in{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes slide-in-rtl{from{transform:translateX(100%)}to{transform:none}}
+.drawer-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.drawer-head div{margin-inline-end:auto;display:flex;flex-direction:column}
+.drawer-head small{color:var(--muted)}
+.drawer-avatar{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--baby),var(--primary));font-size:22px}
+.drawer-item{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border-radius:12px;background:var(--soft);font-weight:650;color:var(--text)}
+.drawer-item span{margin-inline-end:auto}
+.drawer-item select{margin:0}
+.drawer-btn{width:100%;border:0;text-align:start;font-size:1rem}
+.drawer-btn:hover{background:var(--soft-2)}
+#logout.drawer-btn{color:#a12d27;background:#fdeceb}
+
+/* Cards never wider than the screen: equal columns, long words wrap */
+.cards,.cards.three{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{min-width:0;overflow-wrap:anywhere;text-align:center}

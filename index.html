@@ -9,16 +9,29 @@
 </head>
 <body class="logged-out">
 <header>
-  <strong aria-label="Murafiqi"><span class="brand-text">Murafiqi</span></strong>
+  <button id="menuBtn" class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><i></i><i></i><i></i></button>
+  <strong class="brand" aria-label="Murafiqi, مرافقي" data-noi18n><span class="brand-text">Murafiqi</span><span class="brand-ar" lang="ar">مرافقي</span></strong>
   <nav class="tabs" aria-label="Screens">
     <button id="tabPatient" class="tab active" aria-pressed="true">Patient</button>
     <button id="tabDoctor" class="tab" aria-pressed="false">Doctor <span id="badge" class="badge" hidden>0</span></button>
   </nav>
-  <select id="uiLang" class="lang-pick" aria-label="Language" data-noi18n></select>
   <span id="net" class="net" hidden></span>
-  <button id="reset" class="quiet small" aria-label="New consultation">＋ New</button>
-  <button id="logout" class="quiet small" aria-label="Log out" title="Log out">⎋</button>
+  <button id="reset" class="quiet small plus-btn" aria-label="New consultation" title="New consultation">＋</button>
 </header>
+
+<!-- Side menu (☰): language and log out -->
+<div id="scrim" class="scrim" hidden></div>
+<aside id="drawer" class="drawer" aria-label="Menu" hidden>
+  <div class="drawer-head">
+    <span class="drawer-avatar" aria-hidden="true">🤟</span>
+    <div><b id="drawerName">Murafiqi</b><small id="drawerRole"></small></div>
+    <button id="menuClose" class="quiet small" aria-label="Close menu">✕</button>
+  </div>
+  <label class="drawer-item">🌐 <span>Language</span>
+    <select id="uiLang" class="lang-pick" aria-label="Language" data-noi18n></select>
+  </label>
+  <button id="logout" class="drawer-item drawer-btn">⎋ <span>Log out</span></button>
+</aside>
 
 <main id="auth"><div id="authBox"></div></main>
 

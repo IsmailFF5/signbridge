@@ -1115,8 +1115,25 @@ $('reset').onclick = () => {
   profile = user?.role === 'patient' && user.profile ? structuredClone(user.profile) : {};
   renderLog(); showTab(false); home();
 };
+// ---- Side menu (☰) --------------------------------------------------------------------
+function menu(open) {
+  $('drawer').hidden = !open;
+  $('scrim').hidden = !open;
+  $('menuBtn').setAttribute('aria-expanded', open);
+  if (open) $('menuClose').focus(); else $('menuBtn').focus();
+}
+function updateMenuUser() {
+  $('drawerName').textContent = user ? user.name : 'Murafiqi';
+  $('drawerRole').textContent = !user ? '' : user.guest ? 'Guest visit' : user.role === 'doctor' ? 'Doctor' : 'Patient';
+}
+$('menuBtn').onclick = () => menu(true);
+$('menuClose').onclick = () => menu(false);
+$('scrim').onclick = () => menu(false);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('drawer').hidden) menu(false); });
+
 $('docSecurity').onclick = () => { showTab(false); securitySetup(stage, user, u => { user = u; $('docSecurity').textContent = '🔐 Security (2FA)' + (u.twoFactor ? ' ✅' : ''); showTab(true); }); };
 $('logout').onclick = async () => {
+  menu(false);
   if (!confirm('Log out?')) return;
   if (!user?.guest) await logout();
   stopCamera(); entries = []; pain = {}; profile = {}; user = null; linked = null; learned.setPersonal([]); renderLog();
@@ -1166,6 +1183,7 @@ function screen(name) { // 'auth' | 'app'
 }
 function signIn() {
   screen('auth');
+  user = null; updateMenuUser();
   showAuth($('authBox'), enter);
 }
 let pendingProfile = null; // guest's anamnèse kept while they create an account
@@ -1191,6 +1209,7 @@ async function enter(account) {
   if (user.role === 'patient' && isComplete(profile)) entries.push({ type: 'profile', profile: structuredClone(profile), time: new Date() });
   renderLog();
   $('docHello').textContent = hello();
+  updateMenuUser();
   $('docSecurity').textContent = '🔐 Security (2FA)' + (user.twoFactor ? ' ✅' : '');
   renderMyPatients();
   screen('app');
@@ -1206,6 +1225,7 @@ setUiLang(prefs.uiLang);
 $('uiLang').onchange = e => {
   prefs.uiLang = prefs.lang = e.target.value;
   savePrefs();
+  menu(false);
   setUiLang(prefs.uiLang);
   $('lang').value = prefs.lang;
   renderLog(); renderBank(); renderRxForm(); renderFile();

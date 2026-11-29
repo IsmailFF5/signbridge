@@ -9,7 +9,7 @@ export const UI_LANGS = { fr: 'Français', en: 'English', ar: 'العربية' }
 // English text -> [French, Arabic]
 const D = {
   // header, tabs, common buttons
-  'Murafiqi': ['Murafiqi', 'مرافقي'], 'Patient': ['Patient', 'المريض'],
+  'Murafiqi': ['Murafiqi', 'مرافقي'], 'Menu': ['Menu', 'القائمة'], 'Close menu': ['Fermer le menu', 'إغلاق القائمة'], 'Patient': ['Patient', 'المريض'],
  'Doctor': ['Médecin', 'الطبيب'], '＋ New': ['＋ Nouveau', '＋ جديد'],
   'New consultation': ['Nouvelle consultation', 'استشارة جديدة'], 'Log out': ['Se déconnecter', 'تسجيل الخروج'], 'Screens': ['Écrans', 'الشاشات'],
   'Next': ['Suivant', 'التالي'], 'Back': ['Retour', 'رجوع'], '← Back': ['← Retour', '→ رجوع'], 'Done': ['Terminé', 'تم'], 'Home': ['Accueil', 'الرئيسية'],

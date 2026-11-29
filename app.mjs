@@ -808,7 +808,10 @@ async function mySigns(selected = mySigns.sel || 'yes') {
     if (purpose !== 'mysigns' || recording || time - lastPreview < 200) return;
     lastPreview = time;
     const match = hands.length && learned.classify(learned.sample(frames, aspect()), prefs.sensitivity, true);
-    const label = match?.label;
+    const recent = frames.filter(f => time - f.time <= 4200);
+    const builtIn = hands.length && recent.length >= 12
+      ? recognize(recent.map(f => f.hands), aspect()) : null;
+    const label = match?.label || builtIn;
     const status = $('cameraStatus');
     if (label && Object.hasOwn(CONCEPTS, label)) {
       status.textContent = '✓ ' + CONCEPTS[label][prefs.uiLang];

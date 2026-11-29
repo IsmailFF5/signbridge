@@ -23,6 +23,7 @@ const D = {
   'Camera unavailable. Allow camera access in the browser settings, or use the body map.': ['Caméra indisponible. Autorisez la caméra dans le navigateur, ou utilisez le corps.', 'الكاميرا غير متاحة. اسمح بالوصول إلى الكاميرا في المتصفح أو استخدم خريطة الجسم.'],
   'Camera needs HTTPS on phones. Open the app through the https:// address.': ['Sur téléphone, la caméra exige HTTPS. Ouvrez l\'adresse https://.', 'الكاميرا على الهاتف تتطلب HTTPS. افتح التطبيق عبر عنوان https://.'],
   'Loading hand tracking…': ['Chargement du suivi des mains…', 'جارٍ تحميل تتبع اليدين…'],
+  'Hand detected. Hold the sign in view.': ['Main détectée. Gardez le signe dans le cadre.', 'تم رصد اليد. أبقِ الإشارة داخل الإطار.'],
   'Hand tracking could not load (internet needed the first time). Try again or use the body map.': ['Le suivi des mains n\'a pas pu se charger (internet nécessaire la première fois). Réessayez ou utilisez le corps.', 'تعذر تحميل تتبع اليدين (يلزم الإنترنت في المرة الأولى). أعد المحاولة أو استخدم خريطة الجسم.'],
   'No hands in view': ['Aucune main visible', 'لا توجد يد ظاهرة'], 'Camera is not available.': ['La caméra n\'est pas disponible.', 'الكاميرا غير متاحة.'],
   // login / sign-up / password

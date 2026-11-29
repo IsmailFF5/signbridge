@@ -434,7 +434,8 @@ function track(model, token) {
       frames.push({ time, hands });
       while (frames.length && time - frames[0].time > BUFFER_MS) frames.shift();
       draw(hands);
-      onFrame?.(time, hands);
+      if (purpose === 'live') processLiveFrame(time, hands);
+      else onFrame?.(time, hands);
     }
     requestAnimationFrame(loop);
   };
@@ -444,34 +445,39 @@ const aspect = () => (video.videoHeight / video.videoWidth) || 0.75;
 
 // ---- Live sign recognition -----------------------------------------------------
 let session = [];
+let liveLastEval, liveCandidate, liveStreak, liveCooldown;
 function live() {
   session = [];
+  liveLastEval = 0;
+  liveCandidate = null;
+  liveStreak = 0;
+  liveCooldown = 0;
   render('Sign to the doctor', '<div class="agreed-row" aria-label="Signs that always work"><span>👍<small>Yes</small></span><span>👎<small>No</small></span><span>🤕<small>Pain</small></span><span>✋<small>My signs</small></span></div>' +
     '<p class="note">Sign one word at a time. Each recognised sign is sent to the doctor.</p><div class="chips" id="chips"></div>',
     [['Done', diagnosis], ['Use the body map', () => bodyMap()]]);
   startCamera('live');
-  let lastEval = 0, candidate = null, streak = 0, cooldown = 0;
-  onFrame = (time, hands) => {
-    if (purpose !== 'live' || time - lastEval < 200) return;
-    lastEval = time;
-    const recent = frames.filter(f => time - f.time <= 4200);
-    const heuristic = recent.length >= 12 ? recognize(recent.map(f => f.hands), aspect()) : null;
-    const result = learned.classify(learned.sample(frames, aspect()), prefs.sensitivity);
-    const label = heuristic || (Object.hasOwn(CONCEPTS, result?.label) ? result.label : null);
-    streak = label && label === candidate ? streak + 1 : 1;
-    candidate = label;
-    const handText = hands.length ? hands.length + (hands.length === 1 ? ' hand' : ' hands') + ' tracked' : 'No hands in view';
-    const nearest = result && Object.hasOwn(CONCEPTS, result.nearest) ? CONCEPTS[result.nearest] : null;
-    const hint = nearest ? ' · closest: ' + nearest[prefs.uiLang] + ' (' + result.distance.toFixed(2) + ')' : '';
-    $('cameraStatus').textContent = handText + hint;
-    if (!label || time < cooldown) return;
-    if (heuristic || streak >= 3) { // ~0.6 s of agreement for learned signs
-      cooldown = time + 2500;
-      frames = [];
-      candidate = null;
-      sendSign(label);
-    }
-  };
+}
+function processLiveFrame(time, hands) {
+  if (time - liveLastEval < 200) return;
+  liveLastEval = time;
+  const handText = hands.length ? 'Hand detected. Hold the sign in view.' : 'No hands in view';
+  $('cameraStatus').textContent = handText;
+  const recent = frames.filter(f => time - f.time <= 4200);
+  const heuristic = recent.length >= 12 ? recognize(recent.map(f => f.hands), aspect()) : null;
+  const result = learned.classify(learned.sample(frames, aspect()), prefs.sensitivity);
+  const label = heuristic || (Object.hasOwn(CONCEPTS, result?.label) ? result.label : null);
+  liveStreak = label && label === liveCandidate ? liveStreak + 1 : 1;
+  liveCandidate = label;
+  const nearest = result && Object.hasOwn(CONCEPTS, result.nearest) ? CONCEPTS[result.nearest] : null;
+  const hint = nearest ? ' · closest: ' + nearest[prefs.uiLang] + ' (' + result.distance.toFixed(2) + ')' : '';
+  if (hint) $('cameraStatus').textContent = handText + hint;
+  if (!label || time < liveCooldown) return;
+  if (heuristic || liveStreak >= 3) { // ~0.6 s of agreement for learned signs
+    liveCooldown = time + 2500;
+    frames = [];
+    liveCandidate = null;
+    sendSign(label);
+  }
 }
 function sendSign(concept) {
   const c = CONCEPTS[concept];

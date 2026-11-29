@@ -7,8 +7,10 @@ const TOKEN = 'signbridge.token';
 export const getToken = () => { try { return localStorage.getItem(TOKEN); } catch { return null; } };
 const setToken = t => { try { t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN); } catch {} };
 
+const apiBase = location.origin === 'https://ismailff5.github.io' && location.pathname.startsWith('/signbridge/') ? 'https://signbridge-app.btmayman99.workers.dev/api/' : '/api/';
+
 export async function api(path, { method = 'GET', data } = {}) {
-  const res = await fetch('/api/' + path, {
+  const res = await fetch(apiBase + path, {
     method,
     headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}) },
     body: data ? JSON.stringify(data) : undefined
